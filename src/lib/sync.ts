@@ -225,10 +225,14 @@ async function fetchRemote(auth: { token: string; userId: string; config: SyncCo
 
 async function explain(res: Response) {
   const text = await res.text().catch(() => "");
-  if (res.status === 404 || /app_state/.test(text)) {
-    return "A tabela app_state não existe. Rode o SQL de docs/supabase.sql no Supabase.";
+  let detail = text.slice(0, 200);
+  try {
+    const j = JSON.parse(text) as { message?: string; code?: string; hint?: string };
+    detail = [j.code, j.message, j.hint].filter(Boolean).join(" · ") || detail;
+  } catch {
+    /* not JSON: keep the raw text */
   }
-  return `Erro ${res.status}`;
+  return `Erro ${res.status}${detail ? `: ${detail}` : ""}`;
 }
 
 async function push(auth: { token: string; userId: string; config: SyncConfig }) {
