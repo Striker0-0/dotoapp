@@ -14,6 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { BackupPanel } from "@/components/BackupPanel";
+import { CloudSync } from "@/components/CloudSync";
 import { CalendarSettings } from "@/components/CalendarSettings";
 import { NotificationSettings } from "@/components/NotificationSettings";
 import { MemoryPanel } from "@/components/MemoryPanel";
@@ -533,6 +534,7 @@ export function GeminiSync() {
       <CalendarSettings />
       <NotificationSettings />
       <MemoryPanel />
+      <CloudSync />
       <BackupPanel />
 
       <section>
