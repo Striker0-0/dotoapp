@@ -4,4 +4,18 @@
     <string name="title_activity_main">ToDo</string>
     <string name="package_name">com.striker.dotoapp</string>
     <string name="custom_url_scheme">com.striker.dotoapp</string>
+
+    <!-- Wake-Up Timer -->
+    <string name="wakeup_channel_name">Despertador</string>
+    <string name="wakeup_channel_description">Alarme do timer de despertar</string>
+    <string name="wakeup_notif_ringing_title">Hora de acordar!</string>
+    <string name="wakeup_notif_ringing_text">Chacoalhe o celular %1$d vezes para desligar</string>
+    <string name="wakeup_notif_shaking_title">Continue chacoalhando</string>
+    <string name="wakeup_notif_shaking_text">Faltam %1$d chacoalhadas</string>
+    <string name="wakeup_ui_ringing_title">Hora de acordar!</string>
+    <string name="wakeup_ui_ringing_hint">Chacoalhe o celular para silenciar e começar</string>
+    <string name="wakeup_ui_shaking_title">Continue chacoalhando</string>
+    <string name="wakeup_ui_shaking_hint">chacoalhadas restantes</string>
+    <string name="wakeup_ui_inactivity">O alarme volta a tocar em %1$d s sem chacoalhar</string>
+    <string name="wakeup_ui_done_title">Bom dia!</string>
 </resources>

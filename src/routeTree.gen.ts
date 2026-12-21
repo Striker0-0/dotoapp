@@ -10,18 +10,19 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as StatsRouteImport } from './routes/stats'
-import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as MyDayRouteImport } from './routes/my-day'
+import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as StatsRouteImport } from './routes/stats'
+import { Route as WakeUpRouteImport } from './routes/wake-up'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const StatsRoute = StatsRouteImport.update({
-  id: '/stats',
-  path: '/stats',
+const MyDayRoute = MyDayRouteImport.update({
+  id: '/my-day',
+  path: '/my-day',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsRoute = SettingsRouteImport.update({
@@ -29,9 +30,14 @@ const SettingsRoute = SettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
-const MyDayRoute = MyDayRouteImport.update({
-  id: '/my-day',
-  path: '/my-day',
+const StatsRoute = StatsRouteImport.update({
+  id: '/stats',
+  path: '/stats',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WakeUpRoute = WakeUpRouteImport.update({
+  id: '/wake-up',
+  path: '/wake-up',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -40,12 +46,14 @@ export interface FileRoutesByFullPath {
   '/my-day': typeof MyDayRoute
   '/settings': typeof SettingsRoute
   '/stats': typeof StatsRoute
+  '/wake-up': typeof WakeUpRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/my-day': typeof MyDayRoute
   '/settings': typeof SettingsRoute
   '/stats': typeof StatsRoute
+  '/wake-up': typeof WakeUpRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -53,13 +61,14 @@ export interface FileRoutesById {
   '/my-day': typeof MyDayRoute
   '/settings': typeof SettingsRoute
   '/stats': typeof StatsRoute
+  '/wake-up': typeof WakeUpRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/my-day' | '/settings' | '/stats'
+  fullPaths: '/' | '/my-day' | '/settings' | '/stats' | '/wake-up'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/my-day' | '/settings' | '/stats'
-  id: '__root__' | '/' | '/my-day' | '/settings' | '/stats'
+  to: '/' | '/my-day' | '/settings' | '/stats' | '/wake-up'
+  id: '__root__' | '/' | '/my-day' | '/settings' | '/stats' | '/wake-up'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -67,6 +76,7 @@ export interface RootRouteChildren {
   MyDayRoute: typeof MyDayRoute
   SettingsRoute: typeof SettingsRoute
   StatsRoute: typeof StatsRoute
+  WakeUpRoute: typeof WakeUpRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -78,11 +88,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/stats': {
-      id: '/stats'
-      path: '/stats'
-      fullPath: '/stats'
-      preLoaderRoute: typeof StatsRouteImport
+    '/my-day': {
+      id: '/my-day'
+      path: '/my-day'
+      fullPath: '/my-day'
+      preLoaderRoute: typeof MyDayRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings': {
@@ -92,11 +102,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/my-day': {
-      id: '/my-day'
-      path: '/my-day'
-      fullPath: '/my-day'
-      preLoaderRoute: typeof MyDayRouteImport
+    '/stats': {
+      id: '/stats'
+      path: '/stats'
+      fullPath: '/stats'
+      preLoaderRoute: typeof StatsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/wake-up': {
+      id: '/wake-up'
+      path: '/wake-up'
+      fullPath: '/wake-up'
+      preLoaderRoute: typeof WakeUpRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -107,6 +124,7 @@ const rootRouteChildren: RootRouteChildren = {
   MyDayRoute: MyDayRoute,
   SettingsRoute: SettingsRoute,
   StatsRoute: StatsRoute,
+  WakeUpRoute: WakeUpRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

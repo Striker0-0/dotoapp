@@ -1,10 +1,11 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Activity, ListTodo, Sparkles, Sun } from "lucide-react";
+import { Activity, AlarmClock, ListTodo, Sparkles, Sun } from "lucide-react";
 
 const tabs = [
   { to: "/", label: "Tarefas", Icon: ListTodo },
   { to: "/my-day", label: "Meu dia", Icon: Sun },
   { to: "/stats", label: "Estatísticas", Icon: Activity },
+  { to: "/wake-up", label: "Despertar", Icon: AlarmClock },
   { to: "/settings", label: "Gemini", Icon: Sparkles },
 ] as const;
 
