@@ -107,6 +107,7 @@ public class AlarmPlugin extends Plugin {
             fullScreen = nm != null && nm.canUseFullScreenIntent();
         }
         o.put("fullScreenIntent", fullScreen);
+        o.put("overlay", Settings.canDrawOverlays(c));
         PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
         o.put("batteryUnrestricted", pm != null && pm.isIgnoringBatteryOptimizations(c.getPackageName()));
         call.resolve(o);
@@ -341,6 +342,25 @@ public class AlarmPlugin extends Plugin {
     public void openFullScreenIntentSettings(PluginCall call) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             openSettings(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, true);
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void openOverlaySettings(PluginCall call) {
+        openSettings(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, true);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void openNotificationSettings(PluginCall call) {
+        Intent i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, getContext().getPackageName())
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            getContext().startActivity(i);
+        } catch (RuntimeException e) {
+            openSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, true);
         }
         call.resolve();
     }

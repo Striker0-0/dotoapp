@@ -17,6 +17,7 @@ import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
+import android.provider.Settings;
 
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
@@ -43,7 +44,9 @@ public class WakeUpService extends Service implements WakeUpStateMachine.Host, S
     public static final String ACTION_SHOW_UI = "com.striker.dotoapp.wakeup.SHOW_UI";
     public static final String EXTRA_ALARM_ID = "alarm_id";
 
-    private static final String CHANNEL_ID = "doto-despertar";
+    private static final String CHANNEL_ID = "doto-alarme";
+    /** Earlier builds; a channel's importance and sound cannot be fixed after creation, so it is replaced. */
+    private static final String LEGACY_CHANNEL_ID = "doto-despertar";
     private static final int NOTIFICATION_ID = 7103;
 
     public static Intent intent(Context context, String action) {
@@ -130,6 +133,7 @@ public class WakeUpService extends Service implements WakeUpStateMachine.Host, S
         shake.stop();
         audio.release();
         releaseWakeLock();
+        ScreenWake.release();
         super.onDestroy();
     }
 
@@ -293,6 +297,7 @@ public class WakeUpService extends Service implements WakeUpStateMachine.Host, S
         shake.stop();
         audio.release();
         releaseWakeLock();
+        ScreenWake.release();
         activeAlarmId = -1;
         store.clearSession();
         if (foreground) {
@@ -349,8 +354,11 @@ public class WakeUpService extends Service implements WakeUpStateMachine.Host, S
         channel.setSound(null, null); // the sound comes from the alarm player, not the notification
         channel.enableVibration(false);
         channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        channel.setBypassDnd(true); // takes effect only if the user allowed it; harmless otherwise
         NotificationManager nm = getSystemService(NotificationManager.class);
-        if (nm != null) nm.createNotificationChannel(channel);
+        if (nm == null) return;
+        nm.deleteNotificationChannel(LEGACY_CHANNEL_ID);
+        nm.createNotificationChannel(channel);
     }
 
     private String labelOf(int alarmId) {
@@ -415,6 +423,11 @@ public class WakeUpService extends Service implements WakeUpStateMachine.Host, S
 
     /** Best effort: direct launch works when allowed; the full-screen notification covers the lock screen. */
     private void launchUi() {
+        // Light the display first on strict OEM builds; the alarm screen releases this once resumed.
+        ScreenWake.wakeIfOff(this);
+        // Android 10+ only lets a background service start an activity when the app may draw over
+        // other apps ("Appear on top"); without it the full-screen notification does the job.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !Settings.canDrawOverlays(this)) return;
         try {
             startActivity(uiIntent());
         } catch (RuntimeException ignored) {

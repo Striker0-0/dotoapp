@@ -53,6 +53,7 @@ export interface AlarmPermissions {
   notifications: boolean;
   exactAlarm: boolean;
   fullScreenIntent: boolean;
+  overlay: boolean;
   batteryUnrestricted: boolean;
 }
 
@@ -84,6 +85,8 @@ interface AlarmsPlugin {
   openExactAlarmSettings(): Promise<void>;
   openFullScreenIntentSettings(): Promise<void>;
   openBatterySettings(): Promise<void>;
+  openOverlaySettings(): Promise<void>;
+  openNotificationSettings(): Promise<void>;
   addListener(event: "stateChange", cb: (s: RingStatus) => void): Promise<PluginListenerHandle>;
   addListener(event: "alarmsChanged", cb: () => void): Promise<PluginListenerHandle>;
   addListener(event: "previewEnded", cb: () => void): Promise<PluginListenerHandle>;
@@ -102,6 +105,8 @@ export const stopPreview = () => Alarms.stopPreview().catch(() => undefined);
 export const openExactAlarmSettings = () => Alarms.openExactAlarmSettings();
 export const openFullScreenIntentSettings = () => Alarms.openFullScreenIntentSettings();
 export const openBatterySettings = () => Alarms.openBatterySettings();
+export const openOverlaySettings = () => Alarms.openOverlaySettings();
+export const openNotificationSettings = () => Alarms.openNotificationSettings();
 
 /** Allowed shake counts (mirrors WakeUpConfig on the Android side). */
 export const MIN_SHAKES = 1;

@@ -20,6 +20,8 @@ import {
   openBatterySettings,
   openExactAlarmSettings,
   openFullScreenIntentSettings,
+  openNotificationSettings,
+  openOverlaySettings,
   repeatSummary,
   saveAlarm,
   saveRequiredShakes,
@@ -341,6 +343,13 @@ export function AlarmList() {
 /** Quiet reminders for settings that make alarms more (or less) reliable. */
 function Hints({ perms }: { perms: AlarmPermissions }) {
   const items: { text: string; action: string; run: () => void }[] = [];
+  if (!perms.notifications) {
+    items.push({
+      text: "Ative as notificações do app: sem elas o alarme não consegue aparecer na tela bloqueada.",
+      action: "Ativar",
+      run: () => void openNotificationSettings(),
+    });
+  }
   if (!perms.exactAlarm) {
     items.push({
       text: "Permita “Alarmes e lembretes” para os alarmes tocarem na hora certa.",
@@ -350,9 +359,16 @@ function Hints({ perms }: { perms: AlarmPermissions }) {
   }
   if (!perms.fullScreenIntent) {
     items.push({
-      text: "Permita notificações em tela cheia para o alarme aparecer com a tela bloqueada.",
+      text: "Permita notificações em tela cheia. Sem isso o Android mostra só um aviso, em vez de abrir o alarme sobre a tela bloqueada.",
       action: "Permitir",
       run: () => void openFullScreenIntentSettings(),
+    });
+  }
+  if (!perms.overlay) {
+    items.push({
+      text: "Opcional: permita “Aparecer sobre outros apps” para o alarme abrir na hora, mesmo com o celular em uso.",
+      action: "Permitir",
+      run: () => void openOverlaySettings(),
     });
   }
   if (!perms.batteryUnrestricted) {

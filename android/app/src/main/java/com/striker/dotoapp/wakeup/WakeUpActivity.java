@@ -4,6 +4,7 @@ import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.content.Intent;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -15,6 +16,7 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.TextClock;
 import android.widget.TextView;
 
 import androidx.activity.OnBackPressedCallback;
@@ -32,7 +34,9 @@ public class WakeUpActivity extends AppCompatActivity {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private WakeUpStore store;
+    private TextClock clock;
     private TextView title;
+    private TextView labelView;
     private TextView counter;
     private TextView hint;
     private ProgressBar progress;
@@ -69,8 +73,19 @@ public class WakeUpActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        // Re-launched (e.g. the alarm re-rings after the inactivity window): show the current state
+        // and make sure the screen stays on again.
+        showOverLockScreen();
+        render();
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
+        ScreenWake.release(); // the activity's own KEEP_SCREEN_ON takes over from the fallback lock
         handler.removeCallbacks(ticker);
         handler.post(ticker);
         render();
@@ -99,7 +114,8 @@ public class WakeUpActivity extends AppCompatActivity {
     }
 
     private void showOverLockScreen() {
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        // Deliberately no requestDismissKeyguard(): the shakes are done over the lock screen.
+        setKeepScreenOn(true);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true);
             setTurnScreenOn(true);
@@ -107,6 +123,11 @@ public class WakeUpActivity extends AppCompatActivity {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
                     | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
         }
+    }
+
+    private void setKeepScreenOn(boolean on) {
+        if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
     // ---- rendering ----------------------------------------------------------------------------
@@ -121,14 +142,18 @@ public class WakeUpActivity extends AppCompatActivity {
         switch (s.state) {
             case RINGING:
                 sawActive = true;
-                title.setText(ringingTitle(s));
+                setKeepScreenOn(true);
+                title.setText(R.string.wakeup_ui_ringing_title);
+                labelView.setText(alarmLabel(s));
                 hint.setText(R.string.wakeup_ui_ringing_hint);
                 showCount(s.remainingShakes);
                 setInactivityVisible(false);
                 break;
             case SHAKING:
                 sawActive = true;
+                setKeepScreenOn(true);
                 title.setText(R.string.wakeup_ui_shaking_title);
+                labelView.setText(alarmLabel(s));
                 hint.setText(R.string.wakeup_ui_shaking_hint);
                 showCount(s.remainingShakes);
                 setInactivityVisible(true);
@@ -139,7 +164,9 @@ public class WakeUpActivity extends AppCompatActivity {
                     closeNow();
                     return;
                 }
+                setKeepScreenOn(false);
                 title.setText(R.string.wakeup_ui_done_title);
+                labelView.setText("");
                 hint.setText("");
                 counter.setText("0");
                 setInactivityVisible(false);
@@ -152,10 +179,10 @@ public class WakeUpActivity extends AppCompatActivity {
         }
     }
 
-    /** The alarm's own label when it has one, otherwise the generic wake-up title. */
-    private String ringingTitle(WakeUpStore.Snapshot s) {
+    /** The ringing alarm's label, or an empty string. */
+    private String alarmLabel(WakeUpStore.Snapshot s) {
         Alarm a = s.activeAlarmId > 0 ? new AlarmStore(this).get(s.activeAlarmId) : null;
-        return a != null && !a.label.isEmpty() ? a.label : getString(R.string.wakeup_ui_ringing_title);
+        return a == null ? "" : a.label;
     }
 
     private void closeNow() {
@@ -199,8 +226,20 @@ public class WakeUpActivity extends AppCompatActivity {
         int pad = dp(32);
         root.setPadding(pad, pad, pad, pad);
 
+        clock = new TextClock(this); // follows the device's 12h/24h setting
+        clock.setTextSize(TypedValue.COMPLEX_UNIT_SP, 56);
+        clock.setTextColor(Color.WHITE);
+        clock.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        clock.setGravity(Gravity.CENTER);
+        root.addView(clock, matchWidth());
+
         title = text(22, Color.WHITE, Typeface.NORMAL);
-        root.addView(title, matchWidth());
+        LinearLayout.LayoutParams tp = matchWidth();
+        tp.topMargin = dp(16);
+        root.addView(title, tp);
+
+        labelView = text(16, Color.parseColor("#F5C84C"), Typeface.NORMAL);
+        root.addView(labelView, matchWidth());
 
         counter = text(160, Color.WHITE, Typeface.BOLD);
         counter.setIncludeFontPadding(false);

@@ -54,6 +54,11 @@ public final class WakeUpConfig {
     public static final long TICK_MS = 250L;
 
     /** Safety net so a bug can never hold the CPU awake forever. */
+    /** CPU wake lock taken in the receiver, only to bridge until the service is running. */
+    public static final long RECEIVER_WAKE_LOCK_MS = 20_000L;
+    /** Screen wake lock fallback; released earlier once the alarm screen is resumed. */
+    public static final long SCREEN_WAKE_TIMEOUT_MS = 10_000L;
+
     public static final long WAKE_LOCK_TIMEOUT_MS = 3L * 60L * 60L * 1000L;
 
 }
