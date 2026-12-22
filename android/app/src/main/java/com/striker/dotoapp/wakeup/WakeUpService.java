@@ -25,25 +25,26 @@ import androidx.core.app.ServiceCompat;
 import com.striker.dotoapp.R;
 
 /**
- * Owns the wake-up state machine, the sound, the accelerometer, the inactivity timer, the wake
- * lock and the foreground notification. UI (web view, lock-screen activity) only observes the
- * persisted state in {@link WakeUpStore} and sends commands here, so rotation, backgrounding or
- * closing a screen can never break the alarm.
+ * Owns the ringing session: the state machine, the sound, the accelerometer, the inactivity timer,
+ * the wake lock and the foreground notification. UI (web view, lock-screen activity) only observes
+ * the persisted session in {@link WakeUpStore} and sends commands here, so rotation, backgrounding
+ * or closing a screen can never break an alarm.
  *
- * ARM / CANCEL are short commands (the service stops itself right after). FIRE starts the
- * foreground session that lasts until the alarm is dismissed.
+ * Which alarm is due, and when, is decided by {@link AlarmLifecycle} and the OS. This service is
+ * started when one fires (or when a ring must resume), rings it, runs the shake dismissal, then
+ * applies the post-dismissal rules (one-shot switches off, repeating schedules its next day) and
+ * rings any alarm that fired in the meantime.
  */
 public class WakeUpService extends Service implements WakeUpStateMachine.Host, ShakeDetector.Listener {
-    public static final String ACTION_ARM = "com.striker.dotoapp.wakeup.ARM";
-    public static final String ACTION_CANCEL = "com.striker.dotoapp.wakeup.CANCEL";
+    /** An alarm is due. Extra: {@link #EXTRA_ALARM_ID}. */
     public static final String ACTION_FIRE = "com.striker.dotoapp.wakeup.SERVICE_FIRE";
+    /** Continue the ringing session that was persisted (after a reboot / process death). */
+    public static final String ACTION_RESUME = "com.striker.dotoapp.wakeup.SERVICE_RESUME";
     public static final String ACTION_SHOW_UI = "com.striker.dotoapp.wakeup.SHOW_UI";
-    public static final String EXTRA_TARGET_AT = "target_at";
+    public static final String EXTRA_ALARM_ID = "alarm_id";
 
     private static final String CHANNEL_ID = "doto-despertar";
     private static final int NOTIFICATION_ID = 7103;
-    /** A null-intent restart of a stale ARMED state only rings if the target is this close. */
-    private static final long RESTORE_GRACE_MS = 2_000L;
 
     public static Intent intent(Context context, String action) {
         return new Intent(context, WakeUpService.class).setAction(action);
@@ -51,11 +52,16 @@ public class WakeUpService extends Service implements WakeUpStateMachine.Host, S
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private WakeUpStore store;
+    private AlarmStore alarms;
+    private AlarmLifecycle lifecycle;
     private WakeUpStateMachine machine;
     private AlarmAudioController audio;
     private ShakeDetector shake;
     private PowerManager.WakeLock wakeLock;
+    private RingQueue queue = new RingQueue();
+    private int activeAlarmId = -1;
     private boolean foreground;
+    private int lastStartId;
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
@@ -70,41 +76,44 @@ public class WakeUpService extends Service implements WakeUpStateMachine.Host, S
     public void onCreate() {
         super.onCreate();
         store = new WakeUpStore(this);
+        alarms = new AlarmStore(this);
+        lifecycle = Alarms.lifecycle(this);
         audio = new AlarmAudioController(this);
         shake = new ShakeDetector(this, this);
         machine = new WakeUpStateMachine(SystemClock::elapsedRealtime, this);
+        queue = store.read().queue;
         createChannel();
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        lastStartId = startId;
         // A null intent means the system restarted us after killing the process mid-alarm.
-        String action = intent == null || intent.getAction() == null ? null : intent.getAction();
-        boolean systemRestart = action == null;
-        if (action == null) action = ACTION_FIRE;
+        String action = intent == null ? null : intent.getAction();
+        if (action == null) {
+            action = ACTION_RESUME;
+            // A system restart cannot reliably become a foreground service on Android 12+; also ask
+            // the alarm manager to resume the ring (alarm-clock triggers may start the service).
+            new AlarmClockScheduler(this).scheduleResume(System.currentTimeMillis() + 1_000L);
+        }
 
         switch (action) {
-            case ACTION_ARM:
-                handleArm(intent.getLongExtra(EXTRA_TARGET_AT, 0L));
-                break;
-            case ACTION_CANCEL:
-                restoreArmedIfNeeded();
-                machine.cancel();
+            case ACTION_FIRE:
+                handleFire(intent.getIntExtra(EXTRA_ALARM_ID, -1));
                 break;
             case ACTION_SHOW_UI:
                 if (machine.state().isActive()) {
                     notifyState(machine.state(), machine.remainingShakes());
                     launchUi();
-                } else {
-                    handleFire(true); // fresh service: restore the session from the store (or stop)
+                    break;
                 }
+                handleResume();
                 break;
-            case ACTION_FIRE:
+            case ACTION_RESUME:
             default:
-                handleFire(systemRestart);
+                handleResume();
                 break;
         }
-        if (!machine.state().isActive()) stopSelfIfIdle(startId);
         return START_STICKY;
     }
 
@@ -126,68 +135,107 @@ public class WakeUpService extends Service implements WakeUpStateMachine.Host, S
 
     // ---- commands -----------------------------------------------------------------------------
 
-    /** The shake count is a user setting; load it before the machine starts a round. */
-    private void syncRequiredShakes() {
-        machine.setRequiredShakes(store.requiredShakes());
-    }
+    /** The OS fired an alarm. Both commands are started with startForegroundService(). */
+    private void handleFire(int alarmId) {
+        ensureForeground(labelOf(alarmId));
+        restoreSessionIfAny(); // a fresh service may find an interrupted ring in the store
 
-    private void handleArm(long targetAtWallMs) {
-        syncRequiredShakes();
-        restoreArmedIfNeeded();
-        if (targetAtWallMs <= System.currentTimeMillis()) return;
-        machine.arm(targetAtWallMs);
-    }
-
-    private void restoreArmedIfNeeded() {
-        syncRequiredShakes();
-        if (machine.state() != WakeUpState.IDLE) return;
-        WakeUpStore.Snapshot s = store.read();
-        if (s.state == WakeUpState.ARMED) machine.restoreArmed(s.targetAtWallMs);
-    }
-
-    private void handleFire(boolean systemRestart) {
-        // Started with startForegroundService(): must be in the foreground within seconds.
-        startForegroundNow(buildNotification(WakeUpState.RINGING, store.requiredShakes()));
-        if (machine.state().isActive()) return; // duplicate alarm broadcast; already ringing
-        syncRequiredShakes();
-
-        WakeUpStore.Snapshot s = store.read();
-        switch (s.state) {
-            case ARMED:
-                if (systemRestart && s.targetAtWallMs > System.currentTimeMillis() + RESTORE_GRACE_MS) {
-                    shutDown(); // stale restart of a timer that is still counting down
-                    return;
-                }
-                machine.restoreArmed(s.targetAtWallMs);
-                machine.onAlarmFired();
-                break;
-            case RINGING:
-                machine.restoreRinging();
-                break;
-            case SHAKING:
-                machine.restoreShaking(s.remainingShakes);
-                break;
-            default:
-                shutDown(); // nothing to ring for (cancelled or already dismissed)
-                break;
+        // Persist the ring BEFORE the alarm definition changes: a one-shot loses its trigger in
+        // onFired, so if the process died right after, a launch must not treat it as "missed".
+        Alarm candidate = alarmId > 0 ? alarms.get(alarmId) : null;
+        boolean persistedEarly = !machine.state().isActive() && candidate != null && candidate.enabled;
+        if (persistedEarly) {
+            store.setActiveAlarm(alarmId);
+            store.saveRuntime(WakeUpState.RINGING, store.requiredShakes(), 0L);
         }
+
+        // A repeating alarm schedules its next day right here, so it is never lost even if another
+        // alarm is ringing or this one is not dismissed for a long time.
+        Alarm fired = lifecycle.onFired(alarmId, System.currentTimeMillis());
+
+        if (machine.state().isActive()) {
+            if (fired != null && fired.id != activeAlarmId) { // overlapping alarm: ring it afterwards
+                queue.offer(fired.id);
+                store.saveQueue(queue);
+            }
+            return;
+        }
+        if (fired == null) { // cancelled/disabled meanwhile
+            if (persistedEarly) {
+                store.setActiveAlarm(-1);
+                store.saveRuntime(WakeUpState.IDLE, store.requiredShakes(), 0L);
+            }
+            startNextQueuedOrShutDown();
+            return;
+        }
+        beginRinging(fired);
+    }
+
+    private void handleResume() {
+        ensureForeground("");
+        if (machine.state().isActive()) return;
+        if (!restoreSessionIfAny()) startNextQueuedOrShutDown();
+    }
+
+    /**
+     * Satisfies startForegroundService() for this start command. If a ring is already going, the
+     * notification must show ITS state, not a generic "ringing, 30 left".
+     */
+    private void ensureForeground(String label) {
+        if (machine.state().isActive()) {
+            startForegroundNow(buildNotification(machine.state(), machine.remainingShakes(),
+                    labelOf(activeAlarmId)));
+        } else {
+            startForegroundNow(buildNotification(WakeUpState.RINGING, store.requiredShakes(), label));
+        }
+    }
+
+    /** Re-enters the persisted RINGING/SHAKING session. Returns false if there is none. */
+    private boolean restoreSessionIfAny() {
+        if (machine.state().isActive()) return true;
+        WakeUpStore.Snapshot s = store.read();
+        if (!s.state.isActive() || s.activeAlarmId <= 0) return false;
+        queue = s.queue;
+        if (alarms.get(s.activeAlarmId) == null) { // the alarm was deleted: skip it, keep the rest
+            store.setActiveAlarm(-1);
+            store.saveRuntime(WakeUpState.IDLE, s.requiredShakes, 0L);
+            return false;
+        }
+        activeAlarmId = s.activeAlarmId;
+        machine.setRequiredShakes(s.requiredShakes);
+        if (s.state == WakeUpState.RINGING) machine.restoreRinging();
+        else machine.restoreShaking(s.remainingShakes);
+        return true;
+    }
+
+    private void beginRinging(Alarm alarm) {
+        activeAlarmId = alarm.id;
+        store.setActiveAlarm(alarm.id);
+        machine.setRequiredShakes(store.requiredShakes()); // the user's shake count; takes effect per round
+        machine.onAlarmFired();
+    }
+
+    /** After a dismissal: ring the next alarm that fired meanwhile, or finish. */
+    private void startNextQueuedOrShutDown() {
+        int id;
+        while ((id = queue.poll()) > 0) {
+            Alarm next = alarms.get(id);
+            if (next != null && next.enabled) {
+                store.saveQueue(queue);
+                beginRinging(next);
+                return;
+            }
+        }
+        store.saveQueue(queue);
+        shutDown();
     }
 
     // ---- state machine host -------------------------------------------------------------------
 
     @Override
-    public boolean scheduleWakeUp(long targetWallMs) {
-        return WakeUpScheduler.schedule(this, targetWallMs);
-    }
-
-    @Override
-    public void cancelWakeUp() {
-        WakeUpScheduler.cancel(this);
-    }
-
-    @Override
     public void startAlarmAudio() {
-        audio.start(store.read().soundUri);
+        Alarm a = alarms.get(activeAlarmId);
+        audio.start(a == null ? "" : a.soundUri);
     }
 
     @Override
@@ -202,7 +250,7 @@ public class WakeUpService extends Service implements WakeUpStateMachine.Host, S
 
     @Override
     public void onStateChanged(WakeUpState state, int remainingShakes) {
-        store.saveRuntime(state, remainingShakes, machine.targetWallMs(), machine.inactivityDeadlineMs());
+        store.saveRuntime(state, remainingShakes, machine.inactivityDeadlineMs());
         switch (state) {
             case RINGING:
             case SHAKING:
@@ -214,11 +262,23 @@ public class WakeUpService extends Service implements WakeUpStateMachine.Host, S
                 if (state == WakeUpState.RINGING) launchUi();
                 break;
             case DISMISSED:
-                shutDown(); // stop audio, sensor, timer, notification, wake lock
+                onDismissed();
                 break;
             default:
-                break; // ARMED / IDLE: nothing running here
+                break;
         }
+    }
+
+    /** The shakes reached 0: apply the alarm's post-dismissal rules, then ring the next one or stop. */
+    private void onDismissed() {
+        int finished = activeAlarmId;
+        activeAlarmId = -1;
+        store.setActiveAlarm(-1);
+        handler.removeCallbacks(tick);
+        // One-shot: switches off and stays in the list. Repeating: stays on, next matching weekday
+        // strictly after now (so finishing within the same minute can't ring it again).
+        if (finished > 0) lifecycle.onDismissed(finished, System.currentTimeMillis());
+        startNextQueuedOrShutDown();
     }
 
     @Override
@@ -233,17 +293,16 @@ public class WakeUpService extends Service implements WakeUpStateMachine.Host, S
         shake.stop();
         audio.release();
         releaseWakeLock();
+        activeAlarmId = -1;
+        store.clearSession();
         if (foreground) {
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
             foreground = false;
         }
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null) nm.cancel(NOTIFICATION_ID);
-        stopSelf();
-    }
-
-    private void stopSelfIfIdle(int startId) {
-        if (!foreground) stopSelf(startId);
+        // Only stops if no newer start command arrived meanwhile (an alarm firing right now).
+        stopSelf(lastStartId);
     }
 
     // ---- wake lock, haptics -------------------------------------------------------------------
@@ -294,6 +353,11 @@ public class WakeUpService extends Service implements WakeUpStateMachine.Host, S
         if (nm != null) nm.createNotificationChannel(channel);
     }
 
+    private String labelOf(int alarmId) {
+        Alarm a = alarmId > 0 ? alarms.get(alarmId) : null;
+        return a == null ? "" : a.label;
+    }
+
     private PendingIntent uiPendingIntent() {
         return PendingIntent.getActivity(this, 7104, uiIntent(),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
@@ -305,10 +369,10 @@ public class WakeUpService extends Service implements WakeUpStateMachine.Host, S
                         | Intent.FLAG_ACTIVITY_CLEAR_TOP);
     }
 
-    private Notification buildNotification(WakeUpState state, int remaining) {
+    private Notification buildNotification(WakeUpState state, int remaining, String label) {
         boolean shaking = state == WakeUpState.SHAKING;
         PendingIntent ui = uiPendingIntent();
-        return new NotificationCompat.Builder(this, CHANNEL_ID)
+        NotificationCompat.Builder b = new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_wakeup)
                 .setContentTitle(getString(shaking ? R.string.wakeup_notif_shaking_title : R.string.wakeup_notif_ringing_title))
                 .setContentText(shaking
@@ -322,8 +386,9 @@ public class WakeUpService extends Service implements WakeUpStateMachine.Host, S
                 // view can return over the lock screen; shake-count updates stay quiet.
                 .setOnlyAlertOnce(shaking)
                 .setContentIntent(ui)
-                .setFullScreenIntent(ui, true)
-                .build();
+                .setFullScreenIntent(ui, true);
+        if (label != null && !label.isEmpty()) b.setSubText(label);
+        return b.build();
     }
 
     private void startForegroundNow(Notification notification) {
@@ -339,7 +404,7 @@ public class WakeUpService extends Service implements WakeUpStateMachine.Host, S
     }
 
     private void notifyState(WakeUpState state, int remaining) {
-        Notification notification = buildNotification(state, remaining);
+        Notification notification = buildNotification(state, remaining, labelOf(activeAlarmId));
         if (!foreground) {
             startForegroundNow(notification);
             return;

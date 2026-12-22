@@ -14,20 +14,12 @@ public class WakeUpStateMachineTest {
 
     /** Records every side effect and models "is the sound audible / is the ramp running". */
     private static final class FakeHost implements WakeUpStateMachine.Host {
-        boolean scheduleResult = true;
-        int scheduled, cancelled, audioStarts, audioSilences, haptics, dismissedNotifications;
-        long scheduledAt;
+        int audioStarts, audioSilences, haptics, dismissedNotifications;
         boolean audioPlaying;
         boolean rampRunning;
         WakeUpState lastState;
         int lastRemaining;
 
-        @Override public boolean scheduleWakeUp(long targetWallMs) {
-            scheduled++;
-            scheduledAt = targetWallMs;
-            return scheduleResult;
-        }
-        @Override public void cancelWakeUp() { cancelled++; }
         @Override public void startAlarmAudio() { audioStarts++; audioPlaying = true; rampRunning = true; }
         @Override public void silenceAlarmAudio() { audioSilences++; audioPlaying = false; rampRunning = false; }
         @Override public void onShakeAccepted() { haptics++; }
@@ -50,62 +42,32 @@ public class WakeUpStateMachineTest {
     }
 
     private void ring() {
-        assertTrue(machine.arm(123_456L));
         assertTrue(machine.onAlarmFired());
     }
 
-    // ---- IDLE / ARMED -------------------------------------------------------------------------
+    // ---- IDLE ---------------------------------------------------------------------------------
 
     @Test
     public void startsIdle() {
         assertEquals(WakeUpState.IDLE, machine.state());
     }
 
-    @Test
-    public void armSchedulesAlarmAndEntersArmed() {
-        assertTrue(machine.arm(5_000L));
-        assertEquals(WakeUpState.ARMED, machine.state());
-        assertEquals(5_000L, host.scheduledAt);
-        assertEquals(5_000L, machine.targetWallMs());
-        assertEquals(0, host.audioStarts);
-    }
 
-    @Test
-    public void armIsRefusedWhenOsRefusesTheAlarm() {
-        host.scheduleResult = false;
-        assertFalse(machine.arm(5_000L));
-        assertEquals(WakeUpState.IDLE, machine.state());
-    }
 
-    @Test
-    public void cancelWhileArmedGoesIdleAndCancelsAlarm() {
-        machine.arm(5_000L);
-        assertTrue(machine.cancel());
-        assertEquals(WakeUpState.IDLE, machine.state());
-        assertEquals(1, host.cancelled);
-    }
 
-    @Test
-    public void cannotArmTwiceOrCancelOnceRinging() {
-        machine.arm(5_000L);
-        assertFalse(machine.arm(9_000L));
-        machine.onAlarmFired();
-        assertFalse(machine.cancel());
-        assertEquals(WakeUpState.RINGING, machine.state());
-    }
 
     @Test
     public void shakesAreIgnoredUntilTheAlarmRings() {
-        machine.arm(5_000L);
         machine.onShake();
-        assertEquals(WakeUpState.ARMED, machine.state());
+        assertEquals(WakeUpState.IDLE, machine.state());
         assertEquals(N, machine.remainingShakes());
+        assertEquals(0, host.haptics);
     }
 
     // ---- RINGING ------------------------------------------------------------------------------
 
     @Test
-    public void countdownReachingZeroStartsRingingWith30Shakes() {
+    public void firingAnAlarmStartsRingingWith30Shakes() {
         ring();
         assertEquals(WakeUpState.RINGING, machine.state());
         assertEquals(30, machine.remainingShakes());
@@ -276,7 +238,6 @@ public class WakeUpStateMachineTest {
         assertFalse(host.audioPlaying);
         assertFalse(host.rampRunning);
         assertEquals(0L, machine.inactivityDeadlineMs());
-        assertEquals(0L, machine.targetWallMs());
         assertEquals(N, host.haptics);
     }
 
@@ -295,24 +256,31 @@ public class WakeUpStateMachineTest {
     }
 
     @Test
-    public void canArmAgainAfterDismissal() {
+    public void aSecondAlarmCanRingRightAfterDismissal() {
         ring();
         for (int i = 0; i < N; i++) machine.onShake();
-        assertTrue(machine.arm(99_999L));
-        assertEquals(WakeUpState.ARMED, machine.state());
+        assertEquals(WakeUpState.DISMISSED, machine.state());
+
+        assertTrue(machine.onAlarmFired());
+        assertEquals(WakeUpState.RINGING, machine.state());
         assertEquals(N, machine.remainingShakes());
+        assertEquals(2, host.audioStarts);
+        assertTrue(host.audioPlaying);
+    }
+
+    @Test
+    public void anAlarmFiringWhileAnotherIsRingingOrShakingIsIgnoredByTheMachine() {
+        ring();
+        assertFalse(machine.onAlarmFired());
+        machine.onShake();
+        assertFalse(machine.onAlarmFired());
+        assertEquals(WakeUpState.SHAKING, machine.state());
+        assertEquals(N - 1, machine.remainingShakes());
+        assertEquals(1, host.audioStarts);
     }
 
     // ---- restoration --------------------------------------------------------------------------
 
-    @Test
-    public void restoredArmedStateCanStillFire() {
-        machine.restoreArmed(7_000L);
-        assertEquals(WakeUpState.ARMED, machine.state());
-        assertEquals(0, host.scheduled);
-        assertTrue(machine.onAlarmFired());
-        assertEquals(WakeUpState.RINGING, machine.state());
-    }
 
     @Test
     public void restoredShakingKeepsTheCountWithAFreshWindowAndNoSound() {
@@ -394,14 +362,6 @@ public class WakeUpStateMachineTest {
         assertEquals(WakeUpState.SHAKING, machine.state());
     }
 
-    @Test
-    public void armedRoundUsesTheCountSetBeforeArming() {
-        machine.setRequiredShakes(12);
-        machine.arm(5_000L);
-        machine.setRequiredShakes(8); // changed while counting down: applies when it rings
-        machine.onAlarmFired();
-        assertEquals(8, machine.remainingShakes());
-    }
 
     @Test
     public void restoredShakingCountIsCappedAtTheChosenAmount() {

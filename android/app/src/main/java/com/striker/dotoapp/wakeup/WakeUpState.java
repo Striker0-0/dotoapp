@@ -1,15 +1,13 @@
 package com.striker.dotoapp.wakeup;
 
 public enum WakeUpState {
-    /** No active wake-up timer. */
+    /** Nothing is ringing. */
     IDLE,
-    /** Counting down toward the target time; can be cancelled. */
-    ARMED,
     /** Alarm sounding (rising volume), waiting for the first shake. */
     RINGING,
     /** Silent; the user is shaking. Inactivity timer running. */
     SHAKING,
-    /** All shakes done; everything cleaned up. */
+    /** All shakes done; everything cleaned up. A new alarm may ring right after. */
     DISMISSED;
 
     /** True while the alarm is going off (service in the foreground, screen on). */

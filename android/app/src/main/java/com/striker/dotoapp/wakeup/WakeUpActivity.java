@@ -40,6 +40,7 @@ public class WakeUpActivity extends AppCompatActivity {
     private int shownCount = -1;
     private boolean sawActive;
     private boolean finishing;
+    private final Runnable finishLater = this::finish;
 
     private final SharedPreferences.OnSharedPreferenceChangeListener prefsListener =
             (prefs, key) -> handler.post(this::render);
@@ -111,12 +112,16 @@ public class WakeUpActivity extends AppCompatActivity {
     // ---- rendering ----------------------------------------------------------------------------
 
     private void render() {
-        if (finishing) return;
         WakeUpStore.Snapshot s = store.read();
+        if (finishing && !s.state.isActive()) return;
+        if (finishing) { // another alarm started ringing right after the dismissal: stay open
+            finishing = false;
+            handler.removeCallbacks(finishLater);
+        }
         switch (s.state) {
             case RINGING:
                 sawActive = true;
-                title.setText(R.string.wakeup_ui_ringing_title);
+                title.setText(ringingTitle(s));
                 hint.setText(R.string.wakeup_ui_ringing_hint);
                 showCount(s.remainingShakes);
                 setInactivityVisible(false);
@@ -139,12 +144,18 @@ public class WakeUpActivity extends AppCompatActivity {
                 counter.setText("0");
                 setInactivityVisible(false);
                 finishing = true;
-                handler.postDelayed(this::finish, DISMISSED_LINGER_MS);
+                handler.postDelayed(finishLater, DISMISSED_LINGER_MS);
                 break;
             default:
                 closeNow(); // nothing is ringing (stale launch)
                 break;
         }
+    }
+
+    /** The alarm's own label when it has one, otherwise the generic wake-up title. */
+    private String ringingTitle(WakeUpStore.Snapshot s) {
+        Alarm a = s.activeAlarmId > 0 ? new AlarmStore(this).get(s.activeAlarmId) : null;
+        return a != null && !a.label.isEmpty() ? a.label : getString(R.string.wakeup_ui_ringing_title);
     }
 
     private void closeNow() {
@@ -193,7 +204,7 @@ public class WakeUpActivity extends AppCompatActivity {
 
         counter = text(160, Color.WHITE, Typeface.BOLD);
         counter.setIncludeFontPadding(false);
-        counter.setText(String.valueOf(WakeUpConfig.DEFAULT_REQUIRED_SHAKES));
+        counter.setText("");
         LinearLayout.LayoutParams cp = matchWidth();
         cp.topMargin = dp(24);
         cp.bottomMargin = dp(8);

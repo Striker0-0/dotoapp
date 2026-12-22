@@ -7,11 +7,14 @@ export function WheelColumn({
   value,
   onChange,
   suffix,
+  format,
 }: {
   values: number[];
   value: number;
   onChange: (v: number) => void;
   suffix?: string;
+  /** How a value is shown (e.g. zero-padded minutes). */
+  format?: (v: number) => string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -54,7 +57,7 @@ export function WheelColumn({
             }`}
             style={{ height: ITEM_H }}
           >
-            {v}
+            {format ? format(v) : v}
             {suffix ? <span className="ml-1 text-xs">{suffix}</span> : null}
           </div>
         ))}

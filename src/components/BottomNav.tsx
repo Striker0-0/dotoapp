@@ -5,7 +5,7 @@ const tabs = [
   { to: "/", label: "Tarefas", Icon: ListTodo },
   { to: "/my-day", label: "Meu dia", Icon: Sun },
   { to: "/stats", label: "Estatísticas", Icon: Activity },
-  { to: "/wake-up", label: "Despertar", Icon: AlarmClock },
+  { to: "/alarm", label: "Alarme", Icon: AlarmClock },
   { to: "/settings", label: "Gemini", Icon: Sparkles },
 ] as const;
 

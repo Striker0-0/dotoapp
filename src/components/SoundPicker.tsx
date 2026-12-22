@@ -11,23 +11,22 @@ import {
   listSounds,
   onPreviewEnded,
   previewSound,
-  saveSound,
   stopPreview,
-  type WakeUpSound,
-} from "@/lib/wakeup";
+  type AlarmSound,
+} from "@/lib/alarms";
 
 const labelCls = "text-[11px] uppercase tracking-[0.18em] text-muted-foreground";
 
-const DEFAULT_SOUND: WakeUpSound = { uri: "", title: "Padrão do sistema", category: "alarm" };
+const DEFAULT_SOUND: AlarmSound = { uri: "", title: "Padrão do sistema", category: "alarm" };
 
-const GROUPS: { key: WakeUpSound["category"]; label: string }[] = [
+const GROUPS: { key: AlarmSound["category"]; label: string }[] = [
   { key: "alarm", label: "Alarmes" },
   { key: "ringtone", label: "Toques" },
   { key: "notification", label: "Notificações" },
 ];
 
 /**
- * Picks the wake-up sound from the phone's own library. Tapping the play button previews it
+ * Picks the alarm sound from the phone's own library. Tapping the play button previews it
  * (one at a time); the preview stops when you choose a sound, close the list or leave the screen.
  */
 export function SoundPicker({
@@ -42,7 +41,7 @@ export function SoundPicker({
   onChange: (uri: string, title: string) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [sounds, setSounds] = useState<WakeUpSound[]>([]);
+  const [sounds, setSounds] = useState<AlarmSound[]>([]);
   const [selected, setSelected] = useState(uri);
   const [playing, setPlaying] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -73,13 +72,12 @@ export function SoundPicker({
       const res = await listSounds();
       if (!alive.current) return;
       setSounds(res.sounds);
-      setSelected(res.selectedUri);
     } catch {
       setError("Não consegui carregar os sons do aparelho.");
     }
   };
 
-  const togglePreview = async (s: WakeUpSound) => {
+  const togglePreview = async (s: AlarmSound) => {
     setError("");
     if (playing === s.uri) {
       setPlaying(null);
@@ -95,20 +93,15 @@ export function SoundPicker({
     }
   };
 
-  const choose = async (s: WakeUpSound) => {
+  const choose = async (s: AlarmSound) => {
     await stopPreview(); // never keep a preview running after a selection
     setPlaying(null);
-    try {
-      await saveSound(s.uri, s.title);
-      setSelected(s.uri);
-      onChange(s.uri, s.title);
-      setOpen(false);
-    } catch {
-      setError("Não consegui salvar o som.");
-    }
+    setSelected(s.uri);
+    onChange(s.uri, s.title);
+    setOpen(false);
   };
 
-  const row = (s: WakeUpSound) => {
+  const row = (s: AlarmSound) => {
     const isSelected = s.uri === selected;
     const isPlaying = s.uri === playing;
     return (
@@ -155,7 +148,7 @@ export function SoundPicker({
       <Drawer open={open} onOpenChange={(o) => (o ? setOpen(true) : close())}>
         <DrawerContent className="max-h-[80vh]">
           <DrawerHeader className="text-left">
-            <DrawerTitle>Som do despertar</DrawerTitle>
+            <DrawerTitle>Som do alarme</DrawerTitle>
             <DrawerDescription>
               Sons do próprio aparelho. Toque em ▶ para ouvir e no nome para escolher.
             </DrawerDescription>

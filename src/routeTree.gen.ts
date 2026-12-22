@@ -10,14 +10,19 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AlarmRouteImport } from './routes/alarm'
 import { Route as MyDayRouteImport } from './routes/my-day'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as StatsRouteImport } from './routes/stats'
-import { Route as WakeUpRouteImport } from './routes/wake-up'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AlarmRoute = AlarmRouteImport.update({
+  id: '/alarm',
+  path: '/alarm',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MyDayRoute = MyDayRouteImport.update({
@@ -35,48 +40,43 @@ const StatsRoute = StatsRouteImport.update({
   path: '/stats',
   getParentRoute: () => rootRouteImport,
 } as any)
-const WakeUpRoute = WakeUpRouteImport.update({
-  id: '/wake-up',
-  path: '/wake-up',
-  getParentRoute: () => rootRouteImport,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/alarm': typeof AlarmRoute
   '/my-day': typeof MyDayRoute
   '/settings': typeof SettingsRoute
   '/stats': typeof StatsRoute
-  '/wake-up': typeof WakeUpRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/alarm': typeof AlarmRoute
   '/my-day': typeof MyDayRoute
   '/settings': typeof SettingsRoute
   '/stats': typeof StatsRoute
-  '/wake-up': typeof WakeUpRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/alarm': typeof AlarmRoute
   '/my-day': typeof MyDayRoute
   '/settings': typeof SettingsRoute
   '/stats': typeof StatsRoute
-  '/wake-up': typeof WakeUpRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/my-day' | '/settings' | '/stats' | '/wake-up'
+  fullPaths: '/' | '/alarm' | '/my-day' | '/settings' | '/stats'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/my-day' | '/settings' | '/stats' | '/wake-up'
-  id: '__root__' | '/' | '/my-day' | '/settings' | '/stats' | '/wake-up'
+  to: '/' | '/alarm' | '/my-day' | '/settings' | '/stats'
+  id: '__root__' | '/' | '/alarm' | '/my-day' | '/settings' | '/stats'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AlarmRoute: typeof AlarmRoute
   MyDayRoute: typeof MyDayRoute
   SettingsRoute: typeof SettingsRoute
   StatsRoute: typeof StatsRoute
-  WakeUpRoute: typeof WakeUpRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -86,6 +86,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/alarm': {
+      id: '/alarm'
+      path: '/alarm'
+      fullPath: '/alarm'
+      preLoaderRoute: typeof AlarmRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/my-day': {
@@ -109,22 +116,15 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StatsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/wake-up': {
-      id: '/wake-up'
-      path: '/wake-up'
-      fullPath: '/wake-up'
-      preLoaderRoute: typeof WakeUpRouteImport
-      parentRoute: typeof rootRouteImport
-    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AlarmRoute: AlarmRoute,
   MyDayRoute: MyDayRoute,
   SettingsRoute: SettingsRoute,
   StatsRoute: StatsRoute,
-  WakeUpRoute: WakeUpRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

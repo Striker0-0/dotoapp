@@ -1,7 +1,7 @@
 package com.striker.dotoapp.wakeup;
 
 /**
- * Every tunable of the Wake-Up Timer lives here, so shake sensitivity, the volume ramp and the
+ * Every tunable of the alarm dismissal lives here, so shake sensitivity, the volume ramp and the
  * timeouts can be adjusted in one place when testing on a physical device.
  */
 public final class WakeUpConfig {
@@ -56,6 +56,4 @@ public final class WakeUpConfig {
     /** Safety net so a bug can never hold the CPU awake forever. */
     public static final long WAKE_LOCK_TIMEOUT_MS = 3L * 60L * 60L * 1000L;
 
-    /** Longest countdown the picker allows (23:59:59). */
-    public static final long MAX_DURATION_MS = (24L * 60L * 60L - 1L) * 1000L;
 }
