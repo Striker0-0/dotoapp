@@ -2,4 +2,5 @@
 <!-- Android 11 and older: never restore a half-finished ringing session onto another phone. -->
 <full-backup-content>
     <exclude domain="sharedpref" path="wakeup.xml" />
+    <exclude domain="sharedpref" path="wakeup_audio.xml" />
 </full-backup-content>

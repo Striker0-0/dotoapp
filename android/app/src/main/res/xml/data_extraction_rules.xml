@@ -3,8 +3,10 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="wakeup.xml" />
+        <exclude domain="sharedpref" path="wakeup_audio.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="wakeup.xml" />
+        <exclude domain="sharedpref" path="wakeup_audio.xml" />
     </device-transfer>
 </data-extraction-rules>

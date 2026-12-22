@@ -11,10 +11,13 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 
+import android.content.SharedPreferences;
+
 /**
  * Plays the alarm sound on the ALARM audio channel (so muted media volume does not silence it) and
- * ramps the PLAYER gain from INITIAL_VOLUME to MAX_VOLUME. The system alarm volume is never touched.
- * Main thread only.
+ * ramps the PLAYER gain from INITIAL_VOLUME to MAX_VOLUME. While an alarm rings the system alarm
+ * volume is raised to its maximum (otherwise a low alarm slider makes even full gain quiet) and the
+ * user's own level is restored afterwards. Main thread only.
  */
 public final class AlarmAudioController {
     private final Context context;
@@ -27,6 +30,8 @@ public final class AlarmAudioController {
     private boolean ramping;
     private boolean wantPlaying;
     private String lastStoredUri = "";
+    private static final String PREFS = "wakeup_audio";
+    private static final String KEY_PREV_VOLUME = "prev_alarm_volume";
 
     private final Runnable rampTick = new Runnable() {
         @Override public void run() {
@@ -57,6 +62,7 @@ public final class AlarmAudioController {
             if (player == null) return; // nothing playable on this device; the shake flow still works
         }
         requestFocus();
+        boostSystemVolume();
         try {
             player.seekTo(0);
             setGain(WakeUpConfig.INITIAL_VOLUME);
@@ -96,6 +102,44 @@ public final class AlarmAudioController {
             player = null;
         }
         abandonFocus();
+        restoreSystemVolume();
+    }
+
+    /**
+     * Raises the alarm stream to max. The user's level is saved first (and persisted, so a process
+     * kill mid-alarm still restores it later) and only restored if nobody changed it meanwhile.
+     */
+    private void boostSystemVolume() {
+        if (audioManager == null) return;
+        try {
+            SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            int max = audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM);
+            if (!prefs.contains(KEY_PREV_VOLUME)) {
+                prefs.edit().putInt(KEY_PREV_VOLUME, audioManager.getStreamVolume(AudioManager.STREAM_ALARM)).commit();
+            }
+            if (audioManager.getStreamVolume(AudioManager.STREAM_ALARM) < max) {
+                audioManager.setStreamVolume(AudioManager.STREAM_ALARM, max, 0);
+            }
+        } catch (RuntimeException ignored) {
+            // e.g. a Do Not Disturb policy forbids it; the alarm still plays at the user's level
+        }
+    }
+
+    private void restoreSystemVolume() {
+        if (audioManager == null) return;
+        try {
+            SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            if (!prefs.contains(KEY_PREV_VOLUME)) return;
+            int prev = prefs.getInt(KEY_PREV_VOLUME, -1);
+            prefs.edit().remove(KEY_PREV_VOLUME).commit();
+            int max = audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM);
+            // If the user turned it down while ringing, respect that instead of overriding it.
+            if (prev >= 0 && audioManager.getStreamVolume(AudioManager.STREAM_ALARM) == max) {
+                audioManager.setStreamVolume(AudioManager.STREAM_ALARM, prev, 0);
+            }
+        } catch (RuntimeException ignored) {
+            // best effort
+        }
     }
 
     private void stopRamp() {
