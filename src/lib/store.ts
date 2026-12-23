@@ -61,7 +61,7 @@ export interface GlobalTask {
   title: string;
   recurrence: Recurrence;
   baseType: TrackingType;
-  expiresAt?: string; // ISO date, optional for "Once"
+  expiresAt?: string | undefined; // ISO date, optional for "Once"
   isGloballyCompleted: boolean;
   history: HistoryEntry[];
   parentId?: string | null;
@@ -78,6 +78,13 @@ export interface DailyTask {
   currentValue: number;
   status: "Doing" | "Done";
   timerStartTime?: number | null;
+}
+
+/** YYYY-MM-DD in local time (toISOString would give the UTC date). */
+export function localDate(d = new Date()): string {
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${mm}-${dd}`;
 }
 
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -122,43 +129,45 @@ interface State {
   completeGlobalTask: (id: string) => void;
   moveGlobalTask: (id: string, direction: -1 | 1) => void;
   addToMyDay: (globalTaskId: string, trackingType: TrackingType, targetValue: number) => void;
-  setDailyProgress: (id: string, value: number) => void;
+  /** `at` is when the value was typed; a running timer restarts from it. */
+  setDailyProgress: (id: string, value: number, at?: number) => void;
   toggleDailyDone: (id: string) => void;
   removeDailyTask: (id: string) => void;
   startTimer: (id: string) => void;
   stopTimer: (id: string) => void;
-  syncTimers: () => void;
   updateHistoryEntry: (globalTaskId: string, entryId: string, amount: number) => void;
   removeHistoryEntry: (globalTaskId: string, entryId: string) => void;
   /** Sets the logged amount for one past day (0 clears it). `date` is a YYYY-M-D day key. */
   setHistoryForDay: (globalTaskId: string, date: string, amount: number) => void;
   checkReset: () => void;
+  /** Back to an empty app (used when a different sync account takes over the device). */
+  resetData: () => void;
 }
 
 const seedGlobal: GlobalTask[] = [
   {
     id: uid(),
-    title: "Read Atomic Habits",
+    title: "Ler Hábitos Atômicos",
     recurrence: "Once",
     baseType: "Time",
-    expiresAt: new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10),
+    expiresAt: localDate(new Date(Date.now() + 3 * 864e5)),
     isGloballyCompleted: false,
     history: [],
     parentId: null,
   },
   {
     id: uid(),
-    title: "File tax documents",
+    title: "Organizar documentos do imposto",
     recurrence: "Once",
     baseType: "Simple",
-    expiresAt: new Date(Date.now() + 10 * 864e5).toISOString().slice(0, 10),
+    expiresAt: localDate(new Date(Date.now() + 10 * 864e5)),
     isGloballyCompleted: false,
     history: [],
     parentId: null,
   },
   {
     id: uid(),
-    title: "Deep work",
+    title: "Foco profundo",
     recurrence: "Repetitive",
     baseType: "Time",
     isGloballyCompleted: false,
@@ -167,7 +176,7 @@ const seedGlobal: GlobalTask[] = [
   },
   {
     id: uid(),
-    title: "Push-ups",
+    title: "Flexões",
     recurrence: "Repetitive",
     baseType: "Count",
     isGloballyCompleted: false,
@@ -176,7 +185,7 @@ const seedGlobal: GlobalTask[] = [
   },
   {
     id: uid(),
-    title: "Make the bed",
+    title: "Arrumar a cama",
     recurrence: "Repetitive",
     baseType: "Simple",
     isGloballyCompleted: false,
@@ -185,24 +194,71 @@ const seedGlobal: GlobalTask[] = [
   },
 ];
 
-/** Upserts today's history entry for a daily task on its global task. */
+/** The moment the logical day containing `t` ends (the next 04:00 local time). */
+export function dayEnd(t: number): number {
+  const end = new Date(t);
+  end.setHours(4, 0, 0, 0);
+  if (end.getTime() <= t) end.setDate(end.getDate() + 1);
+  return end.getTime();
+}
+
+/** Splits a timer run into the minutes that belong to each logical day. */
+export function splitByDay(from: number, to: number): { date: string; minutes: number }[] {
+  const parts: { date: string; minutes: number }[] = [];
+  for (let start = from; start < to;) {
+    const end = Math.min(to, dayEnd(start));
+    parts.push({ date: dayKey(new Date(start)), minutes: (end - start) / 60000 });
+    start = end;
+  }
+  return parts;
+}
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * Saves a timer that was still running when the day changed: each day gets the time that was
+ * actually spent in it, including what had already been logged on the day being closed.
+ */
+function foldTimer(tasks: GlobalTask[], daily: DailyTask, closedDay: string, now: number) {
+  if (!daily.timerStartTime) return tasks;
+  let result = tasks;
+  let total = daily.currentValue;
+  for (const part of splitByDay(daily.timerStartTime, now)) {
+    total += part.minutes;
+    const already = part.date === closedDay ? daily.currentValue : 0;
+    result = writeHistory(
+      result,
+      daily.globalTaskId,
+      daily.id,
+      round2(already + part.minutes),
+      part.date,
+    );
+  }
+  return result.map((g) =>
+    g.id === daily.globalTaskId && g.recurrence === "Once" && total >= daily.targetValue
+      ? { ...g, isGloballyCompleted: true }
+      : g,
+  );
+}
+
+/** Upserts the history entry of one day for a daily task on its global task. */
 function writeHistory(
   tasks: GlobalTask[],
   globalTaskId: string,
   dailyTaskId: string,
   amount: number,
+  date: string = dayKey(),
 ): GlobalTask[] {
-  const today = dayKey();
   return tasks.map((g) => {
     if (g.id !== globalTaskId) return g;
-    const index = g.history.findIndex((e) => e.dailyTaskId === dailyTaskId && e.date === today);
+    const index = g.history.findIndex((e) => e.dailyTaskId === dailyTaskId && e.date === date);
     if (amount <= 0) {
       return index < 0 ? g : { ...g, history: g.history.filter((_, i) => i !== index) };
     }
     if (index < 0) {
       return {
         ...g,
-        history: [...g.history, { id: uid(), date: today, amountLogged: amount, dailyTaskId }],
+        history: [...g.history, { id: uid(), date, amountLogged: amount, dailyTaskId }],
       };
     }
     return {
@@ -329,7 +385,7 @@ export const useStore = create<State>()(
           };
         }),
 
-      setDailyProgress: (id, value) => {
+      setDailyProgress: (id, value, at = Date.now()) => {
         if (!Number.isFinite(value) || value < 0) return;
         set((s) => {
           const daily = s.dailyTasks.find((d) => d.id === id);
@@ -344,7 +400,15 @@ export const useStore = create<State>()(
           }
           return {
             dailyTasks: s.dailyTasks.map((d) =>
-              d.id === id ? { ...d, currentValue: value, status: done ? "Done" : "Doing" } : d,
+              d.id === id
+                ? {
+                    ...d,
+                    currentValue: value,
+                    status: done ? "Done" : "Doing",
+                    // The typed value already includes the running time: count on from here.
+                    timerStartTime: d.timerStartTime ? at : null,
+                  }
+                : d,
             ),
             globalTasks,
           };
@@ -393,6 +457,8 @@ export const useStore = create<State>()(
         })),
 
       stopTimer: (id) => {
+        // Past 04:00 the running time belongs to the day being closed: let the reset handle it.
+        if (get().lastResetDate !== dayKey()) return get().checkReset();
         const daily = get().dailyTasks.find((d) => d.id === id);
         if (!daily?.timerStartTime) return;
         const elapsed = (Date.now() - daily.timerStartTime) / 60000;
@@ -400,12 +466,6 @@ export const useStore = create<State>()(
           dailyTasks: s.dailyTasks.map((d) => (d.id === id ? { ...d, timerStartTime: null } : d)),
         }));
         get().setDailyProgress(id, Math.round((daily.currentValue + elapsed) * 100) / 100);
-      },
-
-      /** Folds any timer that was running while the app was closed. */
-      syncTimers: () => {
-        const running = get().dailyTasks.filter((d) => d.timerStartTime);
-        running.forEach((d) => get().stopTimer(d.id));
       },
 
       updateHistoryEntry: (globalTaskId, entryId, amount) =>
@@ -447,12 +507,29 @@ export const useStore = create<State>()(
         })),
 
       checkReset: () => {
-        const today = get().lastResetDate;
-        if (today !== dayKey()) {
-          get().syncTimers();
-          set({ dailyTasks: [], lastResetDate: dayKey() });
-        }
+        const { lastResetDate, dailyTasks, globalTasks } = get();
+        if (lastResetDate === dayKey()) return;
+        const now = Date.now();
+        set({
+          globalTasks: dailyTasks.reduce(
+            (tasks, daily) => foldTimer(tasks, daily, lastResetDate, now),
+            globalTasks,
+          ),
+          dailyTasks: [],
+          lastResetDate: dayKey(),
+        });
       },
+
+      resetData: () =>
+        set({
+          globalTasks: [],
+          dailyTasks: [],
+          memory: [],
+          autoHandled: [],
+          autoplan: defaultAutoplan,
+          notify: defaultNotify,
+          lastResetDate: dayKey(),
+        }),
     }),
     {
       name: "tweek-todo-v1",

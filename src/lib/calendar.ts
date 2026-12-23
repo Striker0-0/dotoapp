@@ -229,7 +229,11 @@ interface Rule {
   interval: number;
   count: number | null;
   until: Date | null;
-  byDay: number[];
+  /** Weekdays (0 = Sunday); `nth` is the ordinal in "2TU" (second) or "-1FR" (last), 0 = every. */
+  byDay: { day: number; nth: number }[];
+  byMonthDay: number[];
+  byMonth: number[];
+  bySetPos: number[];
 }
 
 function parseRule(value: string): Rule {
@@ -246,10 +250,18 @@ function parseRule(value: string): Rule {
     until,
     byDay: (parts["BYDAY"] ?? "")
       .split(",")
-      .map((c) => DAY_CODES.indexOf(c.replace(/^[+-]?\d+/, "")))
-      .filter((n) => n >= 0),
+      .map((c) => ({
+        day: DAY_CODES.indexOf(c.replace(/^[+-]?\d+/, "")),
+        nth: Number(/^[+-]?\d+/.exec(c)?.[0] ?? 0),
+      }))
+      .filter((d) => d.day >= 0),
+    byMonthDay: numbers(parts["BYMONTHDAY"]),
+    byMonth: numbers(parts["BYMONTH"]),
+    bySetPos: numbers(parts["BYSETPOS"]),
   };
 }
+
+const numbers = (list?: string) => (list ?? "").split(",").map(Number).filter(Boolean);
 
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 const dayDiff = (a: Date, b: Date) =>
@@ -261,28 +273,68 @@ function mondayOf(d: Date): Date {
   return x;
 }
 
+/** Positive counts from the start of the month, negative from its end. */
+const nthMatches = (nth: number, index: number, total: number) =>
+  nth > 0 ? index === nth : index === nth + total + 1;
+
+/** Is `day` one of the days a monthly (or yearly) rule picks inside its month? */
+function matchesInMonth(rule: Rule, start: Date, day: Date): boolean {
+  const date = day.getDate();
+  const length = new Date(day.getFullYear(), day.getMonth() + 1, 0).getDate();
+  const weekday = (d: number) => new Date(day.getFullYear(), day.getMonth(), d).getDay();
+
+  if (rule.byMonthDay.length > 0) {
+    return (
+      rule.byMonthDay.some((n) => nthMatches(n, date, length)) &&
+      (rule.byDay.length === 0 || rule.byDay.some((d) => d.day === day.getDay()))
+    );
+  }
+  if (rule.byDay.length === 0) return date === start.getDate();
+
+  const picked: number[] = [];
+  for (let d = 1; d <= length; d++) {
+    const chosen = rule.byDay.some((rd) => {
+      if (rd.day !== weekday(d)) return false;
+      if (rd.nth === 0) return true;
+      const index = Math.ceil(d / 7);
+      const total = index + Math.floor((length - d) / 7);
+      return nthMatches(rd.nth, index, total);
+    });
+    if (chosen) picked.push(d);
+  }
+  const position = picked.indexOf(date) + 1;
+  if (position === 0) return false;
+  return (
+    rule.bySetPos.length === 0 || rule.bySetPos.some((n) => nthMatches(n, position, picked.length))
+  );
+}
+
 /** Does `day` fall on an occurrence of `rule` that starts on `start`'s date? */
 function matches(rule: Rule, start: Date, day: Date): boolean {
   const n = dayDiff(start, day);
   if (n < 0) return false;
+  if (rule.byMonth.length > 0 && !rule.byMonth.includes(day.getMonth() + 1)) return false;
+  const years = day.getFullYear() - start.getFullYear();
   switch (rule.freq) {
     case "DAILY":
-      return n % rule.interval === 0;
+      return (
+        n % rule.interval === 0 &&
+        (rule.byDay.length === 0 || rule.byDay.some((d) => d.day === day.getDay()))
+      );
     case "WEEKLY": {
-      const days = rule.byDay.length > 0 ? rule.byDay : [start.getDay()];
+      const days = rule.byDay.length > 0 ? rule.byDay.map((d) => d.day) : [start.getDay()];
       const weeks = Math.round(dayDiff(mondayOf(start), mondayOf(day)) / 7);
       return weeks % rule.interval === 0 && days.includes(day.getDay());
     }
     case "MONTHLY": {
-      const months =
-        (day.getFullYear() - start.getFullYear()) * 12 + day.getMonth() - start.getMonth();
-      return months % rule.interval === 0 && day.getDate() === start.getDate();
+      const months = years * 12 + day.getMonth() - start.getMonth();
+      return months % rule.interval === 0 && matchesInMonth(rule, start, day);
     }
     case "YEARLY":
       return (
-        (day.getFullYear() - start.getFullYear()) % rule.interval === 0 &&
-        day.getMonth() === start.getMonth() &&
-        day.getDate() === start.getDate()
+        years % rule.interval === 0 &&
+        (rule.byMonth.length > 0 || day.getMonth() === start.getMonth()) &&
+        matchesInMonth(rule, start, day)
       );
     default:
       return false;

@@ -11,6 +11,8 @@ const STATE_KEY = "tweek-todo-v1";
 const CONFIG_KEY = "doto-sync-config";
 const SESSION_KEY = "doto-sync-session";
 const META_KEY = "doto-sync-meta";
+/** Copy of this device's data taken just before the cloud replaced it. */
+export const PRE_SYNC_BACKUP_KEY = "doto-pre-sync-backup";
 export const SYNC_EVENT = "doto-sync-status";
 
 export interface SyncConfig {
@@ -31,6 +33,8 @@ interface Meta {
   localChanged: number;
   /** Epoch ms of the remote row we last pulled or pushed. */
   remoteSeen: number;
+  /** Account the data on this device belongs to. */
+  userId?: string;
 }
 
 export type SyncStatus = "off" | "idle" | "syncing" | "error";
@@ -76,8 +80,11 @@ export function getStatus() {
 
 export function getConfig(): SyncConfig | null {
   const env = import.meta.env as Record<string, string | undefined>;
-  if (env.VITE_SUPABASE_URL && env.VITE_SUPABASE_ANON_KEY) {
-    return { url: env.VITE_SUPABASE_URL.replace(/\/$/, ""), anonKey: env.VITE_SUPABASE_ANON_KEY };
+  if (env["VITE_SUPABASE_URL"] && env["VITE_SUPABASE_ANON_KEY"]) {
+    return {
+      url: env["VITE_SUPABASE_URL"].replace(/\/$/, ""),
+      anonKey: env["VITE_SUPABASE_ANON_KEY"],
+    };
   }
   const saved = readJson<SyncConfig>(CONFIG_KEY);
   return saved?.url && saved.anonKey ? { ...saved, url: saved.url.replace(/\/$/, "") } : null;
@@ -85,7 +92,7 @@ export function getConfig(): SyncConfig | null {
 
 export function configFromEnv() {
   const env = import.meta.env as Record<string, string | undefined>;
-  return Boolean(env.VITE_SUPABASE_URL && env.VITE_SUPABASE_ANON_KEY);
+  return Boolean(env["VITE_SUPABASE_URL"] && env["VITE_SUPABASE_ANON_KEY"]);
 }
 
 export function saveConfig(config: SyncConfig) {
@@ -131,6 +138,15 @@ function toSession(r: AuthResponse, fallbackEmail: string): Session | null {
   };
 }
 
+class AuthError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
 async function authCall(config: SyncConfig, path: string, body: unknown): Promise<AuthResponse> {
   const res = await fetch(`${config.url}/auth/v1/${path}`, {
     method: "POST",
@@ -139,7 +155,10 @@ async function authCall(config: SyncConfig, path: string, body: unknown): Promis
   });
   const json = (await res.json().catch(() => ({}))) as AuthResponse;
   if (!res.ok) {
-    throw new Error(json.error_description || json.msg || json.message || `Erro ${res.status}`);
+    throw new AuthError(
+      json.error_description || json.msg || json.message || `Erro ${res.status}`,
+      res.status,
+    );
   }
   return json;
 }
@@ -185,12 +204,17 @@ async function validToken(): Promise<{ token: string; userId: string; config: Sy
         refresh_token: session.refreshToken,
       });
       const next = toSession(r, session.email);
-      if (!next) throw new Error("sessão expirada");
+      if (!next) throw new Error("Resposta de login inválida.");
       session = next;
       writeJson(SESSION_KEY, session);
-    } catch {
-      signOut();
-      return null;
+    } catch (e) {
+      // Only a rejected refresh token ends the session. Being offline or a server hiccup
+      // keeps the user signed in; the next sync tries again.
+      if (e instanceof AuthError && [400, 401, 403].includes(e.status)) {
+        signOut();
+        return null;
+      }
+      throw e;
     }
   }
   return { token: session.accessToken, userId: session.userId, config };
@@ -252,7 +276,21 @@ async function push(auth: { token: string; userId: string; config: SyncConfig })
     }),
   });
   if (!res.ok) throw new Error(await explain(res));
-  setMeta({ remoteSeen: updatedAt });
+  setMeta({ remoteSeen: updatedAt, userId: auth.userId });
+}
+
+/** Keeps the current data so that a replacement by the cloud can be undone in Ajustes. */
+function backupLocal() {
+  const raw = ls()?.getItem(STATE_KEY);
+  if (!raw) return;
+  // Throws when storage is full, which aborts the replacement instead of losing data.
+  ls()?.setItem(PRE_SYNC_BACKUP_KEY, raw);
+}
+
+/** Empties the device data, used when another account signs in and has nothing in the cloud. */
+function clearLocal() {
+  backupLocal();
+  useStore.getState().resetData();
 }
 
 function applyRemote(row: Row) {
@@ -280,18 +318,32 @@ export async function syncNow(): Promise<void> {
     if (!auth) return setStatus("off");
     setStatus("syncing");
     const remote = await fetchRemote(auth);
-    const meta = getMeta();
+    let meta = getMeta();
+    const otherAccount = meta.userId !== undefined && meta.userId !== auth.userId;
+    if (otherAccount) meta = { localChanged: 0, remoteSeen: 0 };
     const remoteTime = remote ? Date.parse(remote.updated_at) : 0;
     // First time on this device: the cloud copy wins, so a fresh browser never wipes it.
     const firstContact = meta.remoteSeen === 0;
-    if (
+    if (otherAccount && !remote) {
+      // The data here belongs to the previous account: never upload it into this one.
+      applyingRemote = true;
+      try {
+        clearLocal();
+        setMeta({ userId: auth.userId, remoteSeen: 0, localChanged: 0 });
+      } finally {
+        applyingRemote = false;
+      }
+      await push(auth);
+    } else if (
       remote &&
       (firstContact || (remoteTime > meta.remoteSeen && remoteTime >= meta.localChanged))
     ) {
+      if (firstContact) backupLocal();
       applyRemote(remote);
     } else if (!remote || meta.localChanged > meta.remoteSeen) {
       await push(auth);
     }
+    setMeta({ userId: auth.userId });
     setStatus("idle");
   } catch (e) {
     setStatus("error", e instanceof Error ? e.message : "Falha ao sincronizar.");

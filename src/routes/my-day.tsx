@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { useDailyReset } from "@/components/useDailyReset";
 import { useHydrated } from "@/components/useHydrated";
 import { formatMinutes, useStore, type DailyTask } from "@/lib/store";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export const Route = createFileRoute("/my-day")({
   head: () => ({
@@ -56,6 +56,7 @@ function DailyRow({ task }: { task: DailyTask }) {
   const [count, setCount] = useState("");
   const dirty = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pending = useRef<{ value: number; at: number } | null>(null);
 
   useEffect(() => {
     if (dirty.current) return;
@@ -69,20 +70,29 @@ function DailyRow({ task }: { task: DailyTask }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [task.currentValue, running, now]);
 
+  const flush = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    const next = pending.current;
+    pending.current = null;
+    dirty.current = false;
+    if (next) setDailyProgress(task.id, next.value, next.at);
+  }, [setDailyProgress, task.id]);
+
   const queueSave = (value: number) => {
     dirty.current = true;
+    pending.current = { value, at: Date.now() };
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      dirty.current = false;
-      setDailyProgress(task.id, value);
-    }, 1000);
+    timer.current = setTimeout(flush, 1000);
   };
 
+  // Leaving the screen (or the app) before the delay ends must not lose what was typed.
   useEffect(() => {
+    window.addEventListener("pagehide", flush);
     return () => {
-      if (timer.current) clearTimeout(timer.current);
+      window.removeEventListener("pagehide", flush);
+      flush();
     };
-  }, []);
+  }, [flush]);
 
   const onTime = (h: string, m: string) => {
     setHours(h);
@@ -150,7 +160,7 @@ function DailyRow({ task }: { task: DailyTask }) {
         <button
           onClick={() => removeDailyTask(task.id)}
           aria-label="Remover"
-          className="opacity-0 transition-opacity group-hover:opacity-100"
+          className="-m-2 p-2 opacity-60 transition-opacity hover:opacity-100"
         >
           <X className="size-3.5 text-muted-foreground" />
         </button>
@@ -207,7 +217,7 @@ function DailyRow({ task }: { task: DailyTask }) {
             onChange={(e) => onCount(e.target.value)}
             className={`${numberField} w-24`}
           />
-          <span className="text-xs tabular-nums text-muted-foreground">of {task.targetValue}</span>
+          <span className="text-xs tabular-nums text-muted-foreground">de {task.targetValue}</span>
         </div>
       )}
     </motion.li>
@@ -217,17 +227,10 @@ function DailyRow({ task }: { task: DailyTask }) {
 function MyDay() {
   useDailyReset();
   const hydrated = useHydrated();
-  const syncTimers = useStore((s) => s.syncTimers);
   const all = useStore((s) => s.dailyTasks);
   const dailyTasks = hydrated ? all : [];
   const doing = dailyTasks.filter((t) => t.status === "Doing");
   const done = dailyTasks.filter((t) => t.status === "Done");
-
-  useEffect(() => {
-    // Nothing to fold here: timers keep running across reloads and are only
-    // folded when paused, so the live display stays accurate.
-    void syncTimers;
-  }, [syncTimers]);
 
   return (
     <div className="mx-auto min-h-screen max-w-md px-6 pb-28 pt-12">

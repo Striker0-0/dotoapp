@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useStore } from "@/lib/store";
+import { localDate, useStore } from "@/lib/store";
 
 const labelCls = "text-[11px] uppercase tracking-[0.18em] text-muted-foreground";
 const STORAGE_KEY = "tweek-todo-v1";
@@ -25,7 +25,7 @@ export function BackupPanel() {
   const download = () => {
     const raw = readBackup();
     if (!raw) return setMessage("Não há dados para salvar.");
-    const stamp = new Date().toISOString().slice(0, 10);
+    const stamp = localDate();
     const url = URL.createObjectURL(new Blob([raw], { type: "application/json" }));
     const a = document.createElement("a");
     a.href = url;

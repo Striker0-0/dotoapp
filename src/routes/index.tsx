@@ -40,6 +40,7 @@ import {
   type HistoryEntry,
   type Recurrence,
   type TrackingType,
+  localDate,
   type WeeklyGoal,
 } from "@/lib/store";
 import { recurrenceLabel, typeLabel } from "@/lib/labels";
@@ -182,7 +183,7 @@ function formatDateDDMMYYYY(dateString?: string | null) {
   if (!dateString) return "sem data";
   const parts = dateString.split("-");
   if (parts.length !== 3) return dateString;
-  const [y, m, d] = parts;
+  const [y = "", m = "", d = ""] = parts;
   return `${d.padStart(2, "0")}-${m.padStart(2, "0")}-${y}`;
 }
 
@@ -325,7 +326,7 @@ function Composer({ onClose }: { onClose: () => void }) {
   const [parentId, setParentId] = useState<string>("");
   const [goal, setGoal] = useState<WeeklyGoal | null>(null);
   const [hasExpiration, setHasExpiration] = useState(false);
-  const [expiresAt, setExpiresAt] = useState(new Date().toISOString().slice(0, 10));
+  const [expiresAt, setExpiresAt] = useState(localDate());
 
   const parentOptions = globalTasks.filter(
     (g) => g.recurrence === "Repetitive" && !g.parentId && !g.isGloballyCompleted,
@@ -456,7 +457,7 @@ function EditTaskDialog({ task, onClose }: { task: GlobalTask | null; onClose: (
       setGoal(task.weeklyGoal ?? null);
       setTitle(task.title);
       setHasExpiration(Boolean(task.expiresAt));
-      setExpiresAt(task.expiresAt || new Date().toISOString().slice(0, 10));
+      setExpiresAt(task.expiresAt || localDate());
       setBaseType(task.baseType);
     }
   }, [task]);
