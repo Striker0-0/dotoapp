@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { WheelColumn, range } from "./WheelPicker";
+import { WheelColumn } from "./WheelPicker";
+import { range } from "@/lib/range";
 import { typeLabel } from "@/lib/labels";
 import { useStore, type GlobalTask, type TrackingType } from "@/lib/store";
 

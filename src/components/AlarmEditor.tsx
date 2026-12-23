@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SoundPicker } from "@/components/SoundPicker";
-import { WheelColumn, range } from "@/components/WheelPicker";
+import { WheelColumn } from "@/components/WheelPicker";
+import { range } from "@/lib/range";
 import {
   dayInitial,
   dayName,
