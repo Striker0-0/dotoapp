@@ -77,7 +77,10 @@ export function GoalPicker({
             aria-label={`Meta semanal em ${unit}`}
             value={goal.target ? String(goal.target) : ""}
             onChange={(e) =>
-              onChange({ kind: "amount", target: Math.max(0, Math.round(Number(e.target.value) || 0)) })
+              onChange({
+                kind: "amount",
+                target: Math.max(0, Math.round(Number(e.target.value) || 0)),
+              })
             }
             className="h-8 w-28 px-2 text-center [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none [appearance:textfield]"
           />

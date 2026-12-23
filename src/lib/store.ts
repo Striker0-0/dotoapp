@@ -116,9 +116,7 @@ interface State {
   markHandled: (keys: string[]) => void;
   setAutoplan: (updates: Partial<AutoPlanSettings>) => void;
   /** Returns the id of the new task. */
-  addGlobalTask: (
-    t: Omit<GlobalTask, "id" | "isGloballyCompleted" | "history">,
-  ) => string;
+  addGlobalTask: (t: Omit<GlobalTask, "id" | "isGloballyCompleted" | "history">) => string;
   updateGlobalTask: (id: string, updates: Partial<GlobalTask>) => void;
   removeGlobalTask: (id: string) => void;
   completeGlobalTask: (id: string) => void;
@@ -197,9 +195,7 @@ function writeHistory(
   const today = dayKey();
   return tasks.map((g) => {
     if (g.id !== globalTaskId) return g;
-    const index = g.history.findIndex(
-      (e) => e.dailyTaskId === dailyTaskId && e.date === today,
-    );
+    const index = g.history.findIndex((e) => e.dailyTaskId === dailyTaskId && e.date === today);
     if (amount <= 0) {
       return index < 0 ? g : { ...g, history: g.history.filter((_, i) => i !== index) };
     }
@@ -263,14 +259,15 @@ export const useStore = create<State>()(
 
       updateGlobalTask: (id, updates) =>
         set((s) => ({
-          globalTasks: s.globalTasks.map((g) =>
-            g.id === id ? { ...g, ...updates } : g,
-          ),
+          globalTasks: s.globalTasks.map((g) => (g.id === id ? { ...g, ...updates } : g)),
         })),
 
       removeGlobalTask: (id) =>
         set((s) => {
-          const ids = new Set([id, ...s.globalTasks.filter((g) => g.parentId === id).map((g) => g.id)]);
+          const ids = new Set([
+            id,
+            ...s.globalTasks.filter((g) => g.parentId === id).map((g) => g.id),
+          ]);
           return {
             globalTasks: s.globalTasks.filter((g) => !ids.has(g.id)),
             dailyTasks: s.dailyTasks.filter((d) => !ids.has(d.globalTaskId)),
@@ -296,9 +293,17 @@ export const useStore = create<State>()(
             !g.isGloballyCompleted;
           let target = -1;
           if (direction === -1) {
-            for (let i = index - 1; i >= 0; i--) if (isSibling(tasks[i]!)) { target = i; break; }
+            for (let i = index - 1; i >= 0; i--)
+              if (isSibling(tasks[i]!)) {
+                target = i;
+                break;
+              }
           } else {
-            for (let i = index + 1; i < tasks.length; i++) if (isSibling(tasks[i]!)) { target = i; break; }
+            for (let i = index + 1; i < tasks.length; i++)
+              if (isSibling(tasks[i]!)) {
+                target = i;
+                break;
+              }
           }
           if (target < 0) return s;
           [tasks[index], tasks[target]] = [tasks[target]!, tasks[index]!];
@@ -339,9 +344,7 @@ export const useStore = create<State>()(
           }
           return {
             dailyTasks: s.dailyTasks.map((d) =>
-              d.id === id
-                ? { ...d, currentValue: value, status: done ? "Done" : "Doing" }
-                : d,
+              d.id === id ? { ...d, currentValue: value, status: done ? "Done" : "Doing" } : d,
             ),
             globalTasks,
           };
@@ -394,9 +397,7 @@ export const useStore = create<State>()(
         if (!daily?.timerStartTime) return;
         const elapsed = (Date.now() - daily.timerStartTime) / 60000;
         set((s) => ({
-          dailyTasks: s.dailyTasks.map((d) =>
-            d.id === id ? { ...d, timerStartTime: null } : d,
-          ),
+          dailyTasks: s.dailyTasks.map((d) => (d.id === id ? { ...d, timerStartTime: null } : d)),
         }));
         get().setDailyProgress(id, Math.round((daily.currentValue + elapsed) * 100) / 100);
       },

@@ -129,7 +129,9 @@ function Stats() {
 
         {selectedDay && task && !isParent && <DayEditor task={task} date={selectedDay} />}
         {selectedDay && task && isParent && (
-          <p className="mt-3 text-xs text-muted-foreground">Abra uma subtarefa para editar os dias.</p>
+          <p className="mt-3 text-xs text-muted-foreground">
+            Abra uma subtarefa para editar os dias.
+          </p>
         )}
         {selectedDay && !task && (
           <div className="mt-3 rounded-lg border border-border p-3 text-sm">
@@ -139,14 +141,18 @@ function Stats() {
                 day: "numeric",
                 month: "short",
               })}
-              <span className="ml-2 text-foreground">{fmt(values.get(selectedDay) ?? 0) || "nada registrado"}</span>
+              <span className="ml-2 text-foreground">
+                {fmt(values.get(selectedDay) ?? 0) || "nada registrado"}
+              </span>
             </p>
             {dayBreakdown.length > 0 && (
               <ul className="mt-2 space-y-1">
                 {dayBreakdown.map(({ g, v }) => (
                   <li key={g.id} className="flex justify-between text-xs">
                     <span className="truncate">{g.title}</span>
-                    <span className="ml-3 tabular-nums text-muted-foreground">{formatMinutes(v)}</span>
+                    <span className="ml-3 tabular-nums text-muted-foreground">
+                      {formatMinutes(v)}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -161,14 +167,22 @@ function Stats() {
       <section className="mb-8">
         <p className={label}>Totais</p>
         <div className="grid grid-cols-2 gap-3">
-          <Tile title="Esta semana" value={fmt(week.amount) || "0"} sub={`${week.days} dias ativos`} />
-          <Tile title="Semana passada" value={fmt(prev.amount) || "0"} sub={`${prev.days} dias ativos`} />
-          <Tile title="Últimos 30 dias" value={fmt(month.amount) || "0"} sub={`${month.days} dias ativos`} />
           <Tile
-            title="Média por dia ativo"
-            value={avg > 0 ? fmt(avg) : "0"}
-            sub="last 30 days"
+            title="Esta semana"
+            value={fmt(week.amount) || "0"}
+            sub={`${week.days} dias ativos`}
           />
+          <Tile
+            title="Semana passada"
+            value={fmt(prev.amount) || "0"}
+            sub={`${prev.days} dias ativos`}
+          />
+          <Tile
+            title="Últimos 30 dias"
+            value={fmt(month.amount) || "0"}
+            sub={`${month.days} dias ativos`}
+          />
+          <Tile title="Média por dia ativo" value={avg > 0 ? fmt(avg) : "0"} sub="last 30 days" />
         </div>
       </section>
 

@@ -151,7 +151,8 @@ export function weekProgress(task: GlobalTask, offset = 0): WeekProgress {
 
 export function progressLabel(task: GlobalTask, p: WeekProgress): string {
   if (!p.goal) return "";
-  if (p.goal.kind === "days") return `${p.days}/${p.goal.target} ${p.goal.target === 1 ? "dia" : "dias"}`;
+  if (p.goal.kind === "days")
+    return `${p.days}/${p.goal.target} ${p.goal.target === 1 ? "dia" : "dias"}`;
   if (task.baseType === "Time") {
     return `${formatMinutes(p.amount)} / ${formatMinutes(p.goal.target)}`;
   }

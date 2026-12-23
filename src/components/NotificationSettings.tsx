@@ -37,7 +37,11 @@ export function NotificationSettings() {
   };
 
   const test = async () => {
-    setMessage((await sendTestNotification()) ? "Chega em alguns segundos." : "Não consegui enviar. Verifique a permissão de notificações.");
+    setMessage(
+      (await sendTestNotification())
+        ? "Chega em alguns segundos."
+        : "Não consegui enviar. Verifique a permissão de notificações.",
+    );
   };
 
   return (
@@ -108,8 +112,8 @@ export function NotificationSettings() {
                 Enviar teste
               </Button>
               <p className="text-xs text-muted-foreground">
-                Os lembretes dos próximos 7 dias são agendados no celular sempre que você abre o
-                app ou muda algo. Se ficar vários dias sem abrir, eles acabam.
+                Os lembretes dos próximos 7 dias são agendados no celular sempre que você abre o app
+                ou muda algo. Se ficar vários dias sem abrir, eles acabam.
               </p>
             </>
           )}

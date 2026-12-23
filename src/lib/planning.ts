@@ -111,10 +111,7 @@ export function computeInsights(input: {
     const date = addDays(today, offset);
     const due = open.filter(
       (g) =>
-        g.recurrence === "Once" &&
-        g.expiresAt === date &&
-        !planned.has(g.id) &&
-        g.auto !== "event",
+        g.recurrence === "Once" && g.expiresAt === date && !planned.has(g.id) && g.auto !== "event",
     );
     if (due.length > 0) {
       out.push({
@@ -149,7 +146,8 @@ export function computeInsights(input: {
         });
       }
     } else if (left <= 3) {
-      const fmt = (n: number) => (g.baseType === "Time" ? formatMinutes(n) : `${Math.round(n)} reps`);
+      const fmt = (n: number) =>
+        g.baseType === "Time" ? formatMinutes(n) : `${Math.round(n)} reps`;
       out.push({
         id: `goal-${g.id}`,
         level: left <= 1 ? "warn" : "info",

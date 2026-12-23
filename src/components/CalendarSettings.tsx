@@ -97,7 +97,9 @@ export function CalendarSettings() {
     else {
       setMessage(
         `${res.events} ${res.events === 1 ? "evento" : "eventos"} nos próximos 14 dias.` +
-          (res.added.length > 0 ? ` Adicionado ao Meu dia: ${res.added.join(", ")}.` : " Nada novo para adicionar."),
+          (res.added.length > 0
+            ? ` Adicionado ao Meu dia: ${res.added.join(", ")}.`
+            : " Nada novo para adicionar."),
       );
     }
   };
@@ -221,8 +223,8 @@ export function CalendarSettings() {
                   Usar a agenda do celular
                 </Button>
                 <p className="mt-1.5 text-xs text-muted-foreground">
-                  Lê as agendas já sincronizadas no Android (Google, Outlook…). Sem login e sem
-                  link secreto. Só funciona no app instalado.
+                  Lê as agendas já sincronizadas no Android (Google, Outlook…). Sem login e sem link
+                  secreto. Só funciona no app instalado.
                 </p>
               </div>
               <div className="flex gap-2">
@@ -339,7 +341,9 @@ export function CalendarSettings() {
                     inputMode="numeric"
                     value={String(autoplan.studyMinutes)}
                     onChange={(e) =>
-                      setAutoplan({ studyMinutes: num(e.target.value, 5, 1440, autoplan.studyMinutes) })
+                      setAutoplan({
+                        studyMinutes: num(e.target.value, 5, 1440, autoplan.studyMinutes),
+                      })
                     }
                     className="h-8 w-20 px-2 text-center [&::-webkit-inner-spin-button]:appearance-none [appearance:textfield]"
                   />

@@ -18,7 +18,8 @@ function Settings() {
       <header className="mb-8">
         <h1 className="text-[28px] font-medium tracking-tight">Gemini</h1>
         <p className="mt-1 text-xs text-muted-foreground">
-          Converse, envie fotos ou PDFs e deixe o Gemini planejar suas tarefas. Nada muda até você tocar em Aplicar.
+          Converse, envie fotos ou PDFs e deixe o Gemini planejar suas tarefas. Nada muda até você
+          tocar em Aplicar.
         </p>
       </header>
       <GeminiSync />

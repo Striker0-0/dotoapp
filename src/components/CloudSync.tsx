@@ -135,7 +135,11 @@ export function CloudSync() {
                 placeholder="Senha (mín. 6 caracteres)"
               />
               <div className="flex gap-2">
-                <Button size="sm" disabled={busy || !email || !password} onClick={() => submit(false)}>
+                <Button
+                  size="sm"
+                  disabled={busy || !email || !password}
+                  onClick={() => submit(false)}
+                >
                   Entrar
                 </Button>
                 <Button

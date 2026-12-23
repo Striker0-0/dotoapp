@@ -4,13 +4,7 @@ import { WheelColumn, range } from "./WheelPicker";
 import { typeLabel } from "@/lib/labels";
 import { useStore, type GlobalTask, type TrackingType } from "@/lib/store";
 
-export function AddToDaySheet({
-  task,
-  onClose,
-}: {
-  task: GlobalTask | null;
-  onClose: () => void;
-}) {
+export function AddToDaySheet({ task, onClose }: { task: GlobalTask | null; onClose: () => void }) {
   const addToMyDay = useStore((s) => s.addToMyDay);
   const [mode, setMode] = useState<TrackingType | null>(null);
   const [hours, setHours] = useState(1);
@@ -74,12 +68,7 @@ export function AddToDaySheet({
             {mode === "Time" && (
               <div className="mt-4">
                 <div className="flex items-center gap-2">
-                  <WheelColumn
-                    values={range(13)}
-                    value={hours}
-                    onChange={setHours}
-                    suffix="h"
-                  />
+                  <WheelColumn values={range(13)} value={hours} onChange={setHours} suffix="h" />
                   <WheelColumn
                     values={range(60, 5)}
                     value={minutes}

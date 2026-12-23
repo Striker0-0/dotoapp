@@ -1,6 +1,14 @@
 import type { CalendarEvent } from "@/lib/calendar";
 import { isExam, timeText } from "@/lib/planning";
-import { addDays, dailyTotals, normDate, parseYmd, progressLabel, weekBounds, weekProgress } from "@/lib/stats";
+import {
+  addDays,
+  dailyTotals,
+  normDate,
+  parseYmd,
+  progressLabel,
+  weekBounds,
+  weekProgress,
+} from "@/lib/stats";
 import { dayKey, type AutoPlanSettings, type GlobalTask, type NotifySettings } from "@/lib/store";
 
 /**

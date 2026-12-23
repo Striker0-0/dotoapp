@@ -7,7 +7,7 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
 export default defineConfig({
-  base: './',
+  base: "./",
   ssr: false,
   tanstackStart: {
     server: { entry: "server" },

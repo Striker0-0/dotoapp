@@ -89,7 +89,10 @@ export function configFromEnv() {
 }
 
 export function saveConfig(config: SyncConfig) {
-  writeJson(CONFIG_KEY, { url: config.url.trim().replace(/\/$/, ""), anonKey: config.anonKey.trim() });
+  writeJson(CONFIG_KEY, {
+    url: config.url.trim().replace(/\/$/, ""),
+    anonKey: config.anonKey.trim(),
+  });
 }
 
 export function getSession(): Session | null {
@@ -281,7 +284,10 @@ export async function syncNow(): Promise<void> {
     const remoteTime = remote ? Date.parse(remote.updated_at) : 0;
     // First time on this device: the cloud copy wins, so a fresh browser never wipes it.
     const firstContact = meta.remoteSeen === 0;
-    if (remote && (firstContact || (remoteTime > meta.remoteSeen && remoteTime >= meta.localChanged))) {
+    if (
+      remote &&
+      (firstContact || (remoteTime > meta.remoteSeen && remoteTime >= meta.localChanged))
+    ) {
       applyRemote(remote);
     } else if (!remote || meta.localChanged > meta.remoteSeen) {
       await push(auth);

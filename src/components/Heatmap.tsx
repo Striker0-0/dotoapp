@@ -38,11 +38,17 @@ export function Heatmap({
   return (
     <div>
       {/* month labels */}
-      <div className="mb-1 grid gap-[3px]" style={{ gridTemplateColumns: `repeat(${weeks}, minmax(0, 1fr))` }}>
+      <div
+        className="mb-1 grid gap-[3px]"
+        style={{ gridTemplateColumns: `repeat(${weeks}, minmax(0, 1fr))` }}
+      >
         {cols.map((monday) => {
           const d = parseYmd(monday);
           return (
-            <span key={monday} className="overflow-visible whitespace-nowrap text-[9px] text-muted-foreground">
+            <span
+              key={monday}
+              className="overflow-visible whitespace-nowrap text-[9px] text-muted-foreground"
+            >
               {d.getDate() <= 7 ? d.toLocaleDateString("pt-BR", { month: "short" }) : ""}
             </span>
           );

@@ -336,10 +336,13 @@ export function GeminiSync() {
     setKeyOpen(true);
   };
 
-  const maskedKey = apiKey.length > 8 ? `${apiKey.slice(0, 4)}••••••••${apiKey.slice(-3)}` : "••••••••";
+  const maskedKey =
+    apiKey.length > 8 ? `${apiKey.slice(0, 4)}••••••••${apiKey.slice(-3)}` : "••••••••";
 
   const onCopy = async () => {
-    const ok = await copyText(JSON.stringify(buildPayload(globalTasks, dailyTasks, useStore.getState().memory), null, 2));
+    const ok = await copyText(
+      JSON.stringify(buildPayload(globalTasks, dailyTasks, useStore.getState().memory), null, 2),
+    );
     flash(ok ? "Tarefas copiadas como JSON." : "Não consegui copiar.");
   };
 
@@ -540,7 +543,9 @@ export function GeminiSync() {
       <section>
         <div className="mb-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <p className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Conversa</p>
+            <p className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
+              Conversa
+            </p>
             <div className="flex overflow-hidden rounded-full border border-border text-[11px]">
               {(["smart", "fast"] as const).map((v) => (
                 <button
@@ -565,7 +570,12 @@ export function GeminiSync() {
             </div>
           </div>
           <div className="flex gap-1">
-            <Button variant="ghost" size="sm" onClick={onCopy} aria-label="Copiar tarefas como JSON">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onCopy}
+              aria-label="Copiar tarefas como JSON"
+            >
               <Copy className="size-4" />
             </Button>
             {history.length > 0 && (

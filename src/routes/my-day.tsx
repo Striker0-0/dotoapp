@@ -129,7 +129,9 @@ function DailyRow({ task }: { task: DailyTask }) {
           </div>
         )}
 
-        <p className={`flex-1 truncate text-[15px] ${done ? "text-muted-foreground line-through" : ""}`}>
+        <p
+          className={`flex-1 truncate text-[15px] ${done ? "text-muted-foreground line-through" : ""}`}
+        >
           {title}
         </p>
 
@@ -205,9 +207,7 @@ function DailyRow({ task }: { task: DailyTask }) {
             onChange={(e) => onCount(e.target.value)}
             className={`${numberField} w-24`}
           />
-          <span className="text-xs tabular-nums text-muted-foreground">
-            of {task.targetValue}
-          </span>
+          <span className="text-xs tabular-nums text-muted-foreground">of {task.targetValue}</span>
         </div>
       )}
     </motion.li>
@@ -234,7 +234,11 @@ function MyDay() {
       <header className="mb-8">
         <h1 className="text-[28px] font-medium tracking-tight">Meu dia</h1>
         <p className="mt-1 text-xs text-muted-foreground">
-          {new Date().toLocaleDateString("pt-BR", { weekday: "long", month: "long", day: "numeric" })}
+          {new Date().toLocaleDateString("pt-BR", {
+            weekday: "long",
+            month: "long",
+            day: "numeric",
+          })}
         </p>
       </header>
 

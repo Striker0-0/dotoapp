@@ -89,7 +89,8 @@ function TaskRow({
       ? task.history.reduce((total, entry) => total + entry.amountLogged, 0)
       : 0;
 
-  const wp = !isParent && task.recurrence === "Repetitive" && task.weeklyGoal ? weekProgress(task) : null;
+  const wp =
+    !isParent && task.recurrence === "Repetitive" && task.weeklyGoal ? weekProgress(task) : null;
   const goalText = wp ? `${progressLabel(task, wp)} nesta semana${wp.met ? " ✓" : ""}` : "";
 
   const subtitle =
@@ -261,7 +262,11 @@ function TaskStats({
                 values={dailyTotals(history)}
                 format={(n) =>
                   formatAmount(
-                    isParent ? (children.some((c) => c.baseType === "Time") ? "Time" : "Count") : task.baseType,
+                    isParent
+                      ? children.some((c) => c.baseType === "Time")
+                        ? "Time"
+                        : "Count"
+                      : task.baseType,
                     n,
                   )
                 }
@@ -282,18 +287,17 @@ function TaskStats({
                   ? parentDaysDone(entries)
                   : new Set(entries.map((entry) => entry.date)).size;
                 const amount = entries.reduce((total, entry) => total + entry.amountLogged, 0);
-                const hasTime = isParent 
-                  ? children.some((c) => c.baseType === "Time") 
+                const hasTime = isParent
+                  ? children.some((c) => c.baseType === "Time")
                   : task.baseType === "Time";
-                const showAmount = isParent 
-                  ? hasTime 
-                  : task.baseType !== "Simple";
+                const showAmount = isParent ? hasTime : task.baseType !== "Simple";
                 return (
                   <div key={period} className="flex items-center justify-between py-4">
                     <span className="text-sm text-muted-foreground">{PERIOD_LABEL[period]}</span>
                     <div className="text-right">
                       <p className="text-sm font-medium tabular-nums">
-                        {daysDone} {daysDone === 1 ? "dia" : "dias"} feito{daysDone === 1 ? "" : "s"}
+                        {daysDone} {daysDone === 1 ? "dia" : "dias"} feito
+                        {daysDone === 1 ? "" : "s"}
                       </p>
                       {showAmount && (
                         <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
@@ -346,7 +350,9 @@ function Composer({ onClose }: { onClose: () => void }) {
     <button
       {...p}
       className={`rounded-full border px-3 py-1.5 text-xs transition-colors ${
-        on ? "border-foreground bg-foreground text-background" : "border-border text-muted-foreground"
+        on
+          ? "border-foreground bg-foreground text-background"
+          : "border-border text-muted-foreground"
       }`}
     >
       {children}
@@ -441,7 +447,9 @@ function EditTaskDialog({ task, onClose }: { task: GlobalTask | null; onClose: (
   const [expiresAt, setExpiresAt] = useState("");
   const [baseType, setBaseType] = useState<TrackingType>("Simple");
   const [goal, setGoal] = useState<WeeklyGoal | null>(null);
-  const hasChildren = useStore((s) => (task ? s.globalTasks.some((g) => g.parentId === task.id) : false));
+  const hasChildren = useStore((s) =>
+    task ? s.globalTasks.some((g) => g.parentId === task.id) : false,
+  );
 
   useMemo(() => {
     if (task) {
@@ -490,9 +498,15 @@ function EditTaskDialog({ task, onClose }: { task: GlobalTask | null; onClose: (
               onChange={(e) => setBaseType(e.target.value as TrackingType)}
               className="w-full rounded-md border border-border bg-transparent px-3 py-2 text-sm text-foreground outline-none"
             >
-              <option value="Simple" className="bg-card text-foreground">Simples</option>
-              <option value="Time" className="bg-card text-foreground">Tempo</option>
-              <option value="Count" className="bg-card text-foreground">Contagem</option>
+              <option value="Simple" className="bg-card text-foreground">
+                Simples
+              </option>
+              <option value="Time" className="bg-card text-foreground">
+                Tempo
+              </option>
+              <option value="Count" className="bg-card text-foreground">
+                Contagem
+              </option>
             </select>
           </div>
 
@@ -533,8 +547,12 @@ function EditTaskDialog({ task, onClose }: { task: GlobalTask | null; onClose: (
           )}
         </div>
         <DialogFooter className="gap-2 sm:gap-0">
-          <Button variant="ghost" onClick={onClose} className="border border-border">Cancelar</Button>
-          <Button onClick={submit} className="bg-foreground text-background">Salvar</Button>
+          <Button variant="ghost" onClick={onClose} className="border border-border">
+            Cancelar
+          </Button>
+          <Button onClick={submit} className="bg-foreground text-background">
+            Salvar
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -608,7 +626,9 @@ function AllTasks() {
         </button>
       </header>
 
-      <AnimatePresence>{composing && <Composer onClose={() => setComposing(false)} />}</AnimatePresence>
+      <AnimatePresence>
+        {composing && <Composer onClose={() => setComposing(false)} />}
+      </AnimatePresence>
 
       {hydrated && repetitive.length > 0 && (
         <section className="mb-8">
@@ -658,9 +678,12 @@ function AllTasks() {
         </section>
       )}
 
-      {hydrated && expiringOnce.length === 0 && nonExpiringOnce.length === 0 && repetitive.length === 0 && (
-        <p className="mt-24 text-center text-sm text-muted-foreground">Nada por aqui ainda.</p>
-      )}
+      {hydrated &&
+        expiringOnce.length === 0 &&
+        nonExpiringOnce.length === 0 &&
+        repetitive.length === 0 && (
+          <p className="mt-24 text-center text-sm text-muted-foreground">Nada por aqui ainda.</p>
+        )}
 
       <AddToDaySheet task={selected} onClose={() => setSelected(null)} />
       <TaskStats task={statsTask} allTasks={globalTasks} onClose={() => setStatsTaskId(null)} />

@@ -93,7 +93,7 @@ export function cachedCalendarText(): string {
   if (file) return file;
   try {
     const raw = store()?.getItem(CACHE_KEY);
-    return raw ? (JSON.parse(raw) as { text?: string }).text ?? "" : "";
+    return raw ? ((JSON.parse(raw) as { text?: string }).text ?? "") : "";
   } catch {
     return "";
   }
@@ -154,7 +154,8 @@ export async function loadCalendarText(force = false, signal?: AbortSignal): Pro
       throw new Error("O endereço da agenda deve começar com https:// ou webcal://");
     }
     const text = await httpGet(clean, signal);
-    if (!text.includes("BEGIN:VCALENDAR")) throw new Error("Esse endereço não devolveu uma agenda.");
+    if (!text.includes("BEGIN:VCALENDAR"))
+      throw new Error("Esse endereço não devolveu uma agenda.");
     put(CACHE_KEY, JSON.stringify({ at: Date.now(), text }));
     notify();
     return text;
@@ -195,7 +196,10 @@ function parseProp(line: string): Prop | null {
 }
 
 const unescapeText = (s: string) =>
-  s.replace(/\\n/gi, " ").replace(/\\([,;\\])/g, "$1").trim();
+  s
+    .replace(/\\n/gi, " ")
+    .replace(/\\([,;\\])/g, "$1")
+    .trim();
 
 /** 20261026, 20261026T150000, 20261026T180000Z -> Date (+ whether it had a time). */
 function parseDate(value: string, allDayHint: boolean): { date: Date; allDay: boolean } | null {
@@ -206,7 +210,9 @@ function parseDate(value: string, allDayHint: boolean): { date: Date; allDay: bo
   if (allDay) return { date: new Date(Number(y), Number(mo) - 1, Number(d)), allDay: true };
   if (z) {
     return {
-      date: new Date(Date.UTC(Number(y), Number(mo) - 1, Number(d), Number(h), Number(mi), Number(se ?? 0))),
+      date: new Date(
+        Date.UTC(Number(y), Number(mo) - 1, Number(d), Number(h), Number(mi), Number(se ?? 0)),
+      ),
       allDay: false,
     };
   }
@@ -232,7 +238,7 @@ function parseRule(value: string): Rule {
     const eq = kv.indexOf("=");
     if (eq > 0) parts[kv.slice(0, eq).toUpperCase()] = kv.slice(eq + 1);
   }
-  const until = parts["UNTIL"] ? parseDate(parts["UNTIL"], false)?.date ?? null : null;
+  const until = parts["UNTIL"] ? (parseDate(parts["UNTIL"], false)?.date ?? null) : null;
   return {
     freq: parts["FREQ"] ?? "",
     interval: Math.max(1, Number(parts["INTERVAL"] ?? 1) || 1),
@@ -268,7 +274,8 @@ function matches(rule: Rule, start: Date, day: Date): boolean {
       return weeks % rule.interval === 0 && days.includes(day.getDay());
     }
     case "MONTHLY": {
-      const months = (day.getFullYear() - start.getFullYear()) * 12 + day.getMonth() - start.getMonth();
+      const months =
+        (day.getFullYear() - start.getFullYear()) * 12 + day.getMonth() - start.getMonth();
       return months % rule.interval === 0 && day.getDate() === start.getDate();
     }
     case "YEARLY":
@@ -306,9 +313,7 @@ function readEvents(text: string): RawEvent[] {
     if (line === "END:VEVENT" && cur) {
       const get = (n: string) => cur?.find((p) => p.name === n);
       const dtstart = get("DTSTART");
-      const parsed = dtstart
-        ? parseDate(dtstart.value, dtstart.params["VALUE"] === "DATE")
-        : null;
+      const parsed = dtstart ? parseDate(dtstart.value, dtstart.params["VALUE"] === "DATE") : null;
       if (dtstart && parsed) {
         const dtend = get("DTEND");
         const end = dtend ? parseDate(dtend.value, dtend.params["VALUE"] === "DATE") : null;

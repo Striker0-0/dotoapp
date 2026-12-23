@@ -32,7 +32,9 @@ export function MemoryPanel() {
         <span className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
           Memória
           <span className="ml-2 normal-case tracking-normal text-foreground">
-            {memory.length === 0 ? "Vazia" : `${memory.length} ${memory.length === 1 ? "nota" : "notas"}`}
+            {memory.length === 0
+              ? "Vazia"
+              : `${memory.length} ${memory.length === 1 ? "nota" : "notas"}`}
           </span>
         </span>
         <ChevronDown
@@ -44,8 +46,8 @@ export function MemoryPanel() {
         <div className="mt-3 px-1">
           {memory.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              Nada salvo. Diga ao Gemini &ldquo;lembre que estudo melhor de manhã&rdquo; e
-              aprove a nota, ou adicione uma aqui.
+              Nada salvo. Diga ao Gemini &ldquo;lembre que estudo melhor de manhã&rdquo; e aprove a
+              nota, ou adicione uma aqui.
             </p>
           ) : (
             <ul className="divide-y divide-border">
@@ -73,13 +75,19 @@ export function MemoryPanel() {
               onKeyDown={(e) => e.key === "Enter" && add()}
               placeholder="Adicionar uma nota"
             />
-            <Button variant="outline" size="icon" onClick={add} disabled={!draft.trim()} aria-label="Adicionar nota">
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={add}
+              disabled={!draft.trim()}
+              aria-label="Adicionar nota"
+            >
               <Plus className="size-4" />
             </Button>
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
-            Enviadas em toda mensagem, então mantenha curtas (até {MAX_MEMORY_NOTES} notas). Conversas
-            antigas nunca são reenviadas.
+            Enviadas em toda mensagem, então mantenha curtas (até {MAX_MEMORY_NOTES} notas).
+            Conversas antigas nunca são reenviadas.
           </p>
         </div>
       )}

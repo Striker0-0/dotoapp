@@ -14,7 +14,9 @@ export const recurrenceLabel: Record<Recurrence, string> = {
   Repetitive: "Recorrente",
 };
 
-export const dateText = (d: Date, opts: Intl.DateTimeFormatOptions) => d.toLocaleDateString(LOCALE, opts);
-export const dateTimeText = (d: Date, opts: Intl.DateTimeFormatOptions) => d.toLocaleString(LOCALE, opts);
+export const dateText = (d: Date, opts: Intl.DateTimeFormatOptions) =>
+  d.toLocaleDateString(LOCALE, opts);
+export const dateTimeText = (d: Date, opts: Intl.DateTimeFormatOptions) =>
+  d.toLocaleString(LOCALE, opts);
 
 export const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);

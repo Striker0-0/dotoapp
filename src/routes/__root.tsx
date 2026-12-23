@@ -82,7 +82,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: "Slate · Tarefas tranquilas" },
       { name: "description", content: "Um planejador diário minimalista que reinicia toda manhã." },
       { property: "og:title", content: "Slate · Tarefas tranquilas" },
-      { property: "og:description", content: "Um planejador diário minimalista que reinicia toda manhã." },
+      {
+        property: "og:description",
+        content: "Um planejador diário minimalista que reinicia toda manhã.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:site", content: "@Lovable" },
