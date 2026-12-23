@@ -1,7 +1,9 @@
 import { useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { saveBackupFile } from "@/lib/backup";
 import { localDate, useStore } from "@/lib/store";
+import { PRE_SYNC_BACKUP_KEY } from "@/lib/sync";
 
 const labelCls = "text-[11px] uppercase tracking-[0.18em] text-muted-foreground";
 const STORAGE_KEY = "tweek-todo-v1";
@@ -22,19 +24,14 @@ export function BackupPanel() {
   const [confirm, setConfirm] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement | null>(null);
 
-  const download = () => {
+  const download = async () => {
     const raw = readBackup();
     if (!raw) return setMessage("Não há dados para salvar.");
-    const stamp = localDate();
-    const url = URL.createObjectURL(new Blob([raw], { type: "application/json" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `doto-backup-${stamp}.json`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
-    setMessage("Backup salvo na pasta Downloads.");
+    try {
+      setMessage(await saveBackupFile(`doto-backup-${localDate()}.json`, raw));
+    } catch {
+      setMessage("Não consegui salvar o arquivo. Use “Copiar”.");
+    }
   };
 
   const copy = async () => {
@@ -49,6 +46,11 @@ export function BackupPanel() {
   };
 
   const [pasted, setPasted] = useState("");
+
+  const undoSync = () => {
+    const raw = localStorage.getItem(PRE_SYNC_BACKUP_KEY);
+    if (raw) check(raw);
+  };
 
   const onFile = async (files: FileList | null) => {
     const file = files?.[0];
@@ -140,6 +142,11 @@ export function BackupPanel() {
               Usar
             </Button>
           </div>
+          {localStorage.getItem(PRE_SYNC_BACKUP_KEY) && (
+            <Button variant="outline" size="sm" onClick={undoSync}>
+              Recuperar dados de antes da sincronização
+            </Button>
+          )}
           {confirm && (
             <div className="rounded-lg border border-destructive/50 p-3">
               <p className="text-sm">Isto substitui tudo que está no app agora. Continuar?</p>

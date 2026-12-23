@@ -24,7 +24,7 @@
 
         <!-- Alarm clock: lock-screen dismissal view, the service that owns the ringing alarm, and receivers -->
         <activity
-            android:name=".wakeup.WakeUpActivity"
+            android:name=".alarm.AlarmActivity"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
             android:excludeFromRecents="true"
             android:exported="false"
@@ -36,16 +36,16 @@
             android:turnScreenOn="true" />
 
         <service
-            android:name=".wakeup.WakeUpService"
+            android:name=".alarm.AlarmService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
 
         <receiver
-            android:name=".wakeup.WakeUpReceiver"
+            android:name=".alarm.AlarmReceiver"
             android:exported="false" />
 
         <receiver
-            android:name=".wakeup.WakeUpBootReceiver"
+            android:name=".alarm.AlarmBootReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
