@@ -2,6 +2,7 @@ import { Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatAmount, goalLabel } from "@/lib/stats";
 import { type Proposal } from "@/lib/gemini";
+import { recurrenceLabel, typeLabel } from "@/lib/labels";
 
 const label = "mb-2 text-[11px] uppercase tracking-[0.18em] text-muted-foreground";
 
@@ -46,9 +47,9 @@ export function ProposalCard({
               <li key={i} className="py-1.5 text-sm">
                 {t.title}
                 <span className="ml-2 text-xs text-muted-foreground">
-                  {t.recurrence} · {t.baseType}
+                  {recurrenceLabel[t.recurrence]} · {typeLabel[t.baseType]}
                   {t.expiresAt ? ` · vence ${t.expiresAt}` : ""}
-                  {t.plan ? " · + My Day" : ""}
+                  {t.plan ? " · + Meu dia" : ""}
                 </span>
               </li>
             ))}

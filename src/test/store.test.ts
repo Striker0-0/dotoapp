@@ -63,4 +63,14 @@ describe("timers", () => {
     useStore.getState().stopTimer(dailyId);
     expect(useStore.getState().dailyTasks[0]!.currentValue).toBe(35);
   });
+
+  it("keeps the running time when the task is removed from My Day", () => {
+    vi.setSystemTime(at(20, 10));
+    const { dailyId } = startTimerTask();
+    useStore.getState().startTimer(dailyId);
+    vi.setSystemTime(at(20, 10, 40));
+    useStore.getState().removeDailyTask(dailyId);
+    expect(history()).toEqual([[dayKey(at(20, 12)), 40]]);
+    expect(useStore.getState().dailyTasks).toEqual([]);
+  });
 });

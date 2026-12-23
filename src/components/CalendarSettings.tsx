@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { NumberField } from "@/components/NumberField";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -160,11 +161,6 @@ export function CalendarSettings() {
     } finally {
       setBusy(false);
     }
-  };
-
-  const num = (v: string, min: number, max: number, fallback: number) => {
-    const n = Math.round(Number(v));
-    return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
   };
 
   return (
@@ -335,28 +331,21 @@ export function CalendarSettings() {
                 </div>
                 <div className="flex items-center gap-2 text-sm">
                   <span className="text-muted-foreground">Estudar</span>
-                  <Input
-                    type="number"
-                    min="5"
-                    inputMode="numeric"
-                    value={String(autoplan.studyMinutes)}
-                    onChange={(e) =>
-                      setAutoplan({
-                        studyMinutes: num(e.target.value, 5, 1440, autoplan.studyMinutes),
-                      })
-                    }
+                  <NumberField
+                    label="Minutos de estudo"
+                    min={5}
+                    max={1440}
+                    value={autoplan.studyMinutes}
+                    onChange={(studyMinutes) => setAutoplan({ studyMinutes })}
                     className="h-8 w-20 px-2 text-center [&::-webkit-inner-spin-button]:appearance-none [appearance:textfield]"
                   />
                   <span className="text-muted-foreground">min,</span>
-                  <Input
-                    type="number"
-                    min="1"
-                    max="14"
-                    inputMode="numeric"
-                    value={String(autoplan.daysBefore)}
-                    onChange={(e) =>
-                      setAutoplan({ daysBefore: num(e.target.value, 1, 14, autoplan.daysBefore) })
-                    }
+                  <NumberField
+                    label="Dias antes da prova"
+                    min={1}
+                    max={14}
+                    value={autoplan.daysBefore}
+                    onChange={(daysBefore) => setAutoplan({ daysBefore })}
                     className="h-8 w-14 px-2 text-center [&::-webkit-inner-spin-button]:appearance-none [appearance:textfield]"
                   />
                   <span className="text-muted-foreground">

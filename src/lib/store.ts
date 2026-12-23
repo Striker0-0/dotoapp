@@ -446,8 +446,11 @@ export const useStore = create<State>()(
           };
         }),
 
-      removeDailyTask: (id) =>
-        set((s) => ({ dailyTasks: s.dailyTasks.filter((d) => d.id !== id) })),
+      removeDailyTask: (id) => {
+        // Keep the time of a timer that is still running.
+        if (get().dailyTasks.find((d) => d.id === id)?.timerStartTime) get().stopTimer(id);
+        set((s) => ({ dailyTasks: s.dailyTasks.filter((d) => d.id !== id) }));
+      },
 
       startTimer: (id) =>
         set((s) => ({

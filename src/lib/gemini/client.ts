@@ -7,7 +7,7 @@ function extractError(body: unknown, status: number): string {
     const err = (body as { error?: { message?: string } }).error;
     if (err?.message) return err.message;
   }
-  return `Gemini request failed (${status})`;
+  return `O pedido ao Gemini falhou (${status})`;
 }
 
 class GeminiHttpError extends Error {

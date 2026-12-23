@@ -13,6 +13,8 @@ import android.os.SystemClock;
 
 import android.content.SharedPreferences;
 
+import java.util.Objects;
+
 /**
  * Plays the alarm sound on the ALARM audio channel (so muted media volume does not silence it) and
  * ramps the PLAYER gain from INITIAL_VOLUME to MAX_VOLUME. While an alarm rings the system alarm
@@ -54,6 +56,11 @@ public final class AlarmAudioController {
     /** Starts (or restarts) the looping sound from the beginning, with the ramp from its start. */
     public void start(String storedSoundUri) {
         stopRamp();
+        // The player is kept between rounds of the same alarm, but a queued alarm may use another sound.
+        if (player != null && !Objects.equals(storedSoundUri, lastStoredUri)) {
+            player.release();
+            player = null;
+        }
         wantPlaying = true;
         lastStoredUri = storedSoundUri;
         if (player == null) {

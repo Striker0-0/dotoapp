@@ -158,7 +158,10 @@ function DailyRow({ task }: { task: DailyTask }) {
         )}
 
         <button
-          onClick={() => removeDailyTask(task.id)}
+          onClick={() => {
+            flush();
+            removeDailyTask(task.id);
+          }}
           aria-label="Remover"
           className="-m-2 p-2 opacity-60 transition-opacity hover:opacity-100"
         >

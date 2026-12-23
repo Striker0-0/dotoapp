@@ -182,7 +182,11 @@ function Stats() {
             value={fmt(month.amount) || "0"}
             sub={`${month.days} dias ativos`}
           />
-          <Tile title="Média por dia ativo" value={avg > 0 ? fmt(avg) : "0"} sub="last 30 days" />
+          <Tile
+            title="Média por dia ativo"
+            value={avg > 0 ? fmt(avg) : "0"}
+            sub="nos últimos 30 dias"
+          />
         </div>
       </section>
 
