@@ -22,10 +22,10 @@ public final class WakeUpConfig {
     public static final long INACTIVITY_TIMEOUT_MS = 60_000L;
 
     /** Time the rising volume takes to go from INITIAL_VOLUME to MAX_VOLUME. */
-    public static final long VOLUME_RAMP_DURATION_MS = 60_000L;
+    public static final long VOLUME_RAMP_DURATION_MS = 15_000L;
 
-    /** Player gain (0..1) when ringing starts. Only the player is ramped, never the system volume. */
-    public static final float INITIAL_VOLUME = 0.15f;
+    /** Player gain (0..1) when ringing starts. The player gain is ramped; the system alarm volume is simply held at max while ringing. */
+    public static final float INITIAL_VOLUME = 0.7f;
     public static final float MAX_VOLUME = 1.0f;
 
     /** How often the ramp updates the player gain. */
