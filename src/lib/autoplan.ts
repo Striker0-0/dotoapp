@@ -71,5 +71,5 @@ async function doRun(force: boolean): Promise<AutoPlanResult> {
     }
   }
 
-  return { added, events: events.length };
+  return { added, events: new Set(events.map((e) => e.id)).size };
 }

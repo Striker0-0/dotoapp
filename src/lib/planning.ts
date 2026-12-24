@@ -22,7 +22,7 @@ export function isExam(title: string, keywords: string): boolean {
 }
 
 export const timeText = (e: CalendarEvent) =>
-  e.allDay
+  e.allDay || e.continued
     ? ""
     : `${String(e.start.getHours()).padStart(2, "0")}:${String(e.start.getMinutes()).padStart(2, "0")}`;
 
@@ -53,6 +53,7 @@ export function planActions(
     }
     if (
       settings.examPrep &&
+      !e.continued &&
       e.date > today &&
       today >= addDays(e.date, -daysBefore) &&
       isExam(e.title, settings.examKeywords)
@@ -160,7 +161,7 @@ export function computeInsights(input: {
   }
 
   for (const e of events) {
-    if (!isExam(e.title, settings.examKeywords)) continue;
+    if (e.continued || !isExam(e.title, settings.examKeywords)) continue;
     const n = daysUntil(today, e.date);
     if (n < 0 || n > 3) continue;
     out.push({

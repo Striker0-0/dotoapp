@@ -105,7 +105,7 @@ function DailyRow({ task }: { task: DailyTask }) {
     queueSave(Math.max(0, Math.floor(Number(value) || 0)));
   };
 
-  const pct = Math.min(999, Math.round((liveValue / task.targetValue) * 100));
+  const pct = Math.min(999, Math.round((liveValue / Math.max(1, task.targetValue)) * 100));
   const done = task.status === "Done";
 
   return (

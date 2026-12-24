@@ -127,7 +127,8 @@ export function GeminiSync() {
       const first = MODEL_ORDER[speed][0];
       if (first && result.model !== first)
         flash(`${first} estava ocupado; respondido por ${result.model}.`);
-      setProposal(isProposalEmpty(result.proposal) ? null : result.proposal);
+      // A reply with no changes must not throw away suggestions not yet applied.
+      if (!isProposalEmpty(result.proposal)) setProposal(result.proposal);
     } catch (e) {
       // Stopped by the user: give the message back, say nothing. New chat clears abort.current.
       if (controller.signal.aborted) {

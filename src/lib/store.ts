@@ -376,7 +376,8 @@ export const useStore = create<State>()(
                 id: uid(),
                 globalTaskId,
                 trackingType,
-                targetValue: trackingType === "Simple" ? 1 : targetValue,
+                // 0h 0m is allowed: it counts as a one-minute target.
+                targetValue: trackingType === "Simple" ? 1 : Math.max(1, targetValue),
                 currentValue: 0,
                 status: "Doing",
                 timerStartTime: null,

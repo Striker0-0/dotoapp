@@ -15,6 +15,8 @@ export interface CalendarEvent {
   allDay: boolean;
   /** Local date, YYYY-MM-DD */
   date: string;
+  /** A later day of a multi-day event. It keeps the id of the first day. */
+  continued?: boolean;
 }
 
 const URL_KEY = "doto_calendar_url";
@@ -402,6 +404,33 @@ function readEvents(text: string): RawEvent[] {
   return events;
 }
 
+const MAX_SPAN_DAYS = 62;
+
+/**
+ * How many days an event covers. An all-day `end` is the day after the last one.
+ * Timed events shorter than a day stay on their start date, even past midnight.
+ */
+function spanDays(start: Date, end: Date | null, allDay: boolean): number {
+  if (!end) return 1;
+  let days = 1;
+  if (allDay) days = dayDiff(start, end);
+  else if (end.getTime() - start.getTime() >= 864e5) {
+    days = dayDiff(start, new Date(end.getTime() - 1)) + 1;
+  }
+  return Math.min(MAX_SPAN_DAYS, Math.max(1, days));
+}
+
+/** One entry for each day of the event that is inside the range. */
+function spread(event: CalendarEvent, days: number, from: string, to: string): CalendarEvent[] {
+  const out: CalendarEvent[] = [];
+  const day = startOfDay(event.start);
+  for (let i = 0; i < days; i++, day.setDate(day.getDate() + 1)) {
+    const date = ymd(day);
+    if (date >= from && date <= to) out.push({ ...event, date, ...(i ? { continued: true } : {}) });
+  }
+  return out;
+}
+
 /** Events that fall between two local dates (inclusive), sorted by start. */
 export function parseIcs(text: string, fromDate: string, toDate: string): CalendarEvent[] {
   const raw = readEvents(text);
@@ -416,34 +445,37 @@ export function parseIcs(text: string, fromDate: string, toDate: string): Calend
   const out: CalendarEvent[] = [];
   const push = (e: RawEvent, start: Date) => {
     const duration = e.end ? e.end.getTime() - e.start.getTime() : null;
-    out.push({
+    const event: CalendarEvent = {
       id: `${e.uid}|${ymd(start)}`,
       title: e.title,
       start,
       end: duration === null ? null : new Date(start.getTime() + duration),
       allDay: e.allDay,
       date: ymd(start),
-    });
+    };
+    out.push(...spread(event, spanDays(e.start, e.end, e.allDay), fromDate, toDate));
   };
 
   for (const e of raw) {
     if (e.cancelled) continue;
     if (!e.rule || e.recurrenceId) {
-      const d = startOfDay(e.start);
-      if (d >= from && d <= to) push(e, e.start);
+      push(e, e.start);
       continue;
     }
     let count = 0;
     const last = e.rule.until && e.rule.until < to ? e.rule.until : to;
     const startDay = startOfDay(e.start);
+    // An occurrence that began before the range can still reach into it.
+    const earliest = new Date(from);
+    earliest.setDate(earliest.getDate() - (spanDays(e.start, e.end, e.allDay) - 1));
     // Without COUNT the pattern can be checked directly, so old events skip ahead.
-    const day = e.rule.count === null && startDay < from ? new Date(from) : new Date(startDay);
+    const day = e.rule.count === null && startDay < earliest ? earliest : new Date(startDay);
     for (let i = 0; i < 4000 && day <= last; i++, day.setDate(day.getDate() + 1)) {
       if (!matches(e.rule, e.start, day)) continue;
       count++;
       if (e.rule.count !== null && count > e.rule.count) break;
       const key = ymd(day);
-      if (day < from || e.exdates.has(key) || replaced.has(`${e.uid}|${key}`)) continue;
+      if (e.exdates.has(key) || replaced.has(`${e.uid}|${key}`)) continue;
       const start = new Date(day);
       start.setHours(e.start.getHours(), e.start.getMinutes(), 0, 0);
       push(e, e.allDay ? new Date(day) : start);
@@ -485,22 +517,27 @@ export function saveDeviceSource(ids: string[] | null) {
  * Android stores all-day events as midnight UTC of the day, so the date comes from
  * the UTC parts; timed events use the local time.
  */
-export function mapDeviceEvents(raw: RawDeviceEvent[]): CalendarEvent[] {
+export function mapDeviceEvents(raw: RawDeviceEvent[], from: string, to: string): CalendarEvent[] {
   const out: CalendarEvent[] = [];
   for (const r of raw) {
     if (typeof r.startDate !== "number" || !Number.isFinite(r.startDate)) continue;
     const allDay = Boolean(r.isAllDay);
-    const s = new Date(r.startDate);
-    const start = allDay ? new Date(s.getUTCFullYear(), s.getUTCMonth(), s.getUTCDate()) : s;
+    const local = (ms: number) => {
+      const d = new Date(ms);
+      return allDay ? new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) : d;
+    };
+    const start = local(r.startDate);
+    const end = typeof r.endDate === "number" ? local(r.endDate) : null;
     const date = ymd(start);
-    out.push({
+    const event: CalendarEvent = {
       id: `${r.id}|${date}`,
       title: (r.title ?? "").trim() || "(sem título)",
       start,
-      end: allDay || typeof r.endDate !== "number" ? null : new Date(r.endDate),
+      end: allDay ? null : end,
       allDay,
       date,
-    });
+    };
+    out.push(...spread(event, spanDays(start, end, allDay), from, to));
   }
   return out.sort((a, b) => a.start.getTime() - b.start.getTime());
 }
@@ -512,6 +549,7 @@ interface StoredEvent {
   e: number | null;
   allDay: boolean;
   date: string;
+  continued?: boolean;
 }
 
 function rememberDeviceEvents(events: CalendarEvent[]) {
@@ -522,6 +560,7 @@ function rememberDeviceEvents(events: CalendarEvent[]) {
     e: e.end ? e.end.getTime() : null,
     allDay: e.allDay,
     date: e.date,
+    ...(e.continued ? { continued: true } : {}),
   }));
   put(DEVICE_CACHE_KEY, JSON.stringify({ at: Date.now(), events: list }));
   notify();
@@ -541,6 +580,7 @@ function cachedDeviceEvents(from: string, to: string): CalendarEvent[] {
         end: e.e === null ? null : new Date(e.e),
         allDay: e.allDay,
         date: e.date,
+        ...(e.continued ? { continued: true } : {}),
       }));
   } catch {
     return [];
@@ -561,6 +601,8 @@ export async function loadEvents(
     const raw = await queryDeviceEvents(from, to);
     const events = mapDeviceEvents(
       selected ? raw.filter((r) => r.calendarId != null && selected.includes(r.calendarId)) : raw,
+      from,
+      to,
     );
     if (opts.remember) rememberDeviceEvents(events);
     return events;

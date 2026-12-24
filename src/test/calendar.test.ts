@@ -53,3 +53,31 @@ describe("recurring calendar events", () => {
     ]);
   });
 });
+
+describe("multi-day calendar events", () => {
+  const span = (start: string, end: string, extra: string[] = []) =>
+    [
+      "BEGIN:VCALENDAR",
+      "BEGIN:VEVENT",
+      "UID:2",
+      "SUMMARY:Viagem",
+      `DTSTART;VALUE=DATE:${start}`,
+      `DTEND;VALUE=DATE:${end}`,
+      ...extra,
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\r\n");
+
+  it("lists every day, marking the later ones", () => {
+    const events = parseIcs(span("20260110", "20260113"), "2026-01-11", "2026-01-20");
+    expect(events.map((e) => [e.date, e.continued, e.id])).toEqual([
+      ["2026-01-11", true, "2|2026-01-10"],
+      ["2026-01-12", true, "2|2026-01-10"],
+    ]);
+  });
+
+  it("includes a repeating occurrence that started before the range", () => {
+    const text = span("20260105", "20260107", ["RRULE:FREQ=WEEKLY"]);
+    expect(dates(text, "2026-01-13", "2026-01-19")).toEqual(["2026-01-13", "2026-01-19"]);
+  });
+});

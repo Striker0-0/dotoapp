@@ -74,7 +74,7 @@ export function buildReminders(input: {
 
   // Exams with their study task state.
   const exams = events
-    .filter((e) => isExam(e.title, autoplan.examKeywords))
+    .filter((e) => !e.continued && isExam(e.title, autoplan.examKeywords))
     .map((e) => ({
       event: e,
       studied: globalTasks.some(
