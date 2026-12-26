@@ -31,9 +31,9 @@ export function EditTaskDialog({
   const [expiresAt, setExpiresAt] = useState("");
   const [baseType, setBaseType] = useState<TrackingType>("Simple");
   const [goal, setGoal] = useState<WeeklyGoal | null>(null);
-  const hasChildren = useStore((s) =>
-    task ? s.globalTasks.some((g) => g.parentId === task.id) : false,
-  );
+  const [parentId, setParentId] = useState("");
+  const globalTasks = useStore((s) => s.globalTasks);
+  const hasChildren = task ? globalTasks.some((g) => g.parentId === task.id) : false;
 
   useMemo(() => {
     if (task) {
@@ -42,10 +42,18 @@ export function EditTaskDialog({
       setHasExpiration(Boolean(task.expiresAt));
       setExpiresAt(task.expiresAt || localDate());
       setBaseType(task.baseType);
+      setParentId(task.parentId ?? "");
     }
   }, [task]);
 
   if (!task) return null;
+
+  // Same rules as when creating: one level of subtasks, only under recurring tasks.
+  const canHaveParent = task.recurrence === "Repetitive" && !hasChildren;
+  const parentOptions = globalTasks.filter(
+    (g) =>
+      g.id !== task.id && g.recurrence === "Repetitive" && !g.parentId && !g.isGloballyCompleted,
+  );
 
   const submit = () => {
     if (!title.trim()) return;
@@ -56,6 +64,7 @@ export function EditTaskDialog({
       ...(task.recurrence === "Repetitive" && !hasChildren
         ? { weeklyGoal: cleanGoal(goal, baseType) }
         : {}),
+      ...(canHaveParent ? { parentId: parentId || null } : {}),
     });
     onClose();
   };
@@ -93,6 +102,27 @@ export function EditTaskDialog({
               </option>
             </select>
           </div>
+
+          {canHaveParent && parentOptions.length > 0 && (
+            <div>
+              <label className="mb-1 block text-xs text-muted-foreground">Parte de</label>
+              <select
+                value={parentId}
+                onChange={(e) => setParentId(e.target.value)}
+                aria-label="Parte de uma tarefa principal"
+                className="w-full rounded-md border border-border bg-transparent px-3 py-2 text-sm text-foreground outline-none"
+              >
+                <option value="" className="bg-card text-foreground">
+                  Nenhuma (tarefa avulsa)
+                </option>
+                {parentOptions.map((p) => (
+                  <option key={p.id} value={p.id} className="bg-card text-foreground">
+                    {p.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {task.recurrence === "Repetitive" && !hasChildren && (
             <GoalPicker baseType={baseType} value={goal} onChange={setGoal} />
